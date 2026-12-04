@@ -347,6 +347,16 @@ body:not([data-tab="analisis"]) .hteam b{font-size:18px}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
 .am .tag2{display:block;margin-top:3px}
 @media (max-width:420px){ .kpis{grid-template-columns:repeat(2,1fr)} }
+.card.live{box-shadow:inset 0 3px 0 var(--bad)}
+.lv{background:var(--surface2);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.lvh{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center}
+.lvh b{font-family:var(--display);font-size:18px;font-weight:700;line-height:1.1;overflow-wrap:anywhere}
+.lvs{font-family:var(--display);font-size:34px;font-weight:800;line-height:1;white-space:nowrap}
+.lvm{text-align:center;font-size:12.5px;color:var(--muted)}
+.lvp{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:var(--bg);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.25}
+.lvp small{display:block;color:var(--muted);font-size:12px}
+.st.risk{color:var(--warn);background:rgba(255,182,72,.13)}
+@keyframes blink{50%{opacity:.35}} .pill.bad.dot::before{content:"● ";animation:blink 1.2s infinite}
 </style>
 </head>
 <body>
@@ -467,11 +477,17 @@ body:not([data-tab="analisis"]) .hteam b{font-size:18px}
   </details>
 </section>
 
+<section class="card live" data-pane="hoy" id="liveCard" hidden>
+  <div class="head"><h2>En vivo</h2><span class="pill bad" id="liveCount"></span></div>
+  <p class="small muted">Tus pronósticos guardados que se están jugando. Se actualiza solo cada minuto con los datos de ESPN.</p>
+  <div class="hist" id="liveList"></div>
+</section>
+
 <section class="card robot" data-pane="hoy" id="autoCard">
   <div class="head"><h2>Recomendaciones del robot</h2><span class="pill acc" id="recDay"></span></div>
   <div class="actions"><button type="button" class="primary" id="btnAutoRun">Analizar los partidos</button></div>
   <div class="optrow">
-    <div class="field"><label for="autoMin">Mostrar</label><select id="autoMin"><option value="mid">Confianza alta y media</option><option value="hi">Solo confianza alta</option></select></div>
+    <div class="field"><label for="autoMin">Mostrar</label><select id="autoMin"><option value="mid">Confianza alta y media</option><option value="hi">Solo confianza alta</option><option value="rel">Solo ligas confiables</option><option value="all">Todo, incluso ligas en observación</option></select></div>
     <label class="check" for="autoSave"><input type="checkbox" id="autoSave" checked> Guardar para que el robot aprenda solo</label>
   </div>
   <span class="small muted" id="autoMsg" role="status" aria-live="polite"></span>
@@ -521,6 +537,11 @@ body:not([data-tab="analisis"]) .hteam b{font-size:18px}
   </div>
   <div id="robotStats"></div>
   <div>
+    <h3>Aviso diario por Telegram</h3>
+    <p class="small muted" style="max-width:65ch">Cada mañana el bot te envía las recomendaciones del día, aunque no abras la app. Para activarlo se guardan una vez en GitHub el token del bot y este número de chat.</p>
+    <div class="actions" style="align-items:center"><span>Tu número de chat: <b id="tgId" class="num">—</b></span><button type="button" class="mini" id="btnTgId" hidden>Copiar</button></div>
+  </div>
+  <div>
     <h3>Informe para revisión</h3>
     <p class="small muted">Resume todo lo que el robot ha aprendido, sus aciertos, sesgos y tus apuestas. Cópialo y pégalo en el chat con Claude para que revise y ajuste el modelo.</p>
   </div>
@@ -553,9 +574,15 @@ const LEAGUES=[['chi.1','Chile · Primera División'],['arg.1','Argentina · Lig
  ['eng.1','Inglaterra · Premier League'],['eng.2','Inglaterra · Championship'],['esp.1','España · LaLiga'],['esp.2','España · LaLiga 2'],['ita.1','Italia · Serie A'],['ger.1','Alemania · Bundesliga'],
  ['fra.1','Francia · Ligue 1'],['por.1','Portugal · Primeira Liga'],['ned.1','Países Bajos · Eredivisie'],['bel.1','Bélgica · Pro League'],['tur.1','Turquía · Süper Lig'],['sco.1','Escocia · Premiership'],
  ['uefa.champions','UEFA Champions League'],['uefa.europa','UEFA Europa League'],['uefa.europa.conf','UEFA Conference League'],['eng.fa','Inglaterra · FA Cup'],['esp.copa_del_rey','España · Copa del Rey'],
- ['fifa.world','Copa del Mundo'],['fifa.worldq.conmebol','Eliminatorias CONMEBOL'],['fifa.worldq.uefa','Eliminatorias UEFA'],['uefa.nations','Liga de Naciones UEFA'],['concacaf.nations.league','Liga de Naciones CONCACAF'],['fifa.friendly','Amistosos internacionales']];
+ ['fifa.world','Copa del Mundo'],['fifa.worldq.conmebol','Eliminatorias CONMEBOL'],['fifa.worldq.uefa','Eliminatorias UEFA'],['uefa.nations','Liga de Naciones UEFA'],['concacaf.nations.league','Liga de Naciones CONCACAF'],['fifa.friendly','Amistosos internacionales'],
+ ['bra.2','Brasil · Serie B'],['arg.2','Argentina · Primera Nacional'],['mex.2','México · Liga de Expansión'],['usa.usl.1','EE. UU. · USL Championship'],['arg.copa','Copa Argentina'],
+ ['eng.3','Inglaterra · League One'],['ita.2','Italia · Serie B'],['ger.2','Alemania · 2. Bundesliga'],['fra.2','Francia · Ligue 2'],
+ ['gre.1','Grecia · Super League'],['aut.1','Austria · Bundesliga'],['den.1','Dinamarca · Superliga'],['nor.1','Noruega · Eliteserien'],['swe.1','Suecia · Allsvenskan'],
+ ['ksa.1','Arabia Saudita · Pro League'],['jpn.1','Japón · J1 League'],['chn.1','China · Super League'],['aus.1','Australia · A-League'],['afc.champions','Champions de Asia'],
+ ['eng.league_cup','Inglaterra · Copa de la Liga'],['ita.coppa_italia','Italia · Copa Italia'],['ger.dfb_pokal','Alemania · Copa de Alemania'],
+ ['fifa.cwc','Mundial de Clubes'],['conmebol.recopa','Recopa Sudamericana'],['concacaf.champions','Concachampions']];
 const LNAME=Object.fromEntries(LEAGUES);
-const APP_VERSION='v32 · 2026-11-22';
+const APP_VERSION='v33 · 2026-12-04';
 const TRAIN_MAX=500;        // partidos recientes que usa el ajuste de ponderaciones
 const MU = 1.35;            // goles promedio por equipo y partido (referencia)
 const RHO = -0.10;          // corrección Dixon-Coles para marcadores bajos
@@ -932,7 +959,17 @@ function learnAll(state){
   // Orden: 1) ponderaciones generales, 2) lo que aún sobra por competición, 3) lo que aún sobra por equipo.
   state.theta=train(hist); state.cal=calibrate(hist); state.cal.trust=trustCal(hist);
   state.comp=compProfiles(hist,state.theta);
-  state.prof=teamProfiles(hist,state.cal.ht,state.theta,state.comp,state.cal); }
+  state.prof=teamProfiles(hist,state.cal.ht,state.theta,state.comp,state.cal);
+  state.ctrust=compTrust(hist); }
+/* Confianza por liga: cuántas jugadas recomendadas acertó el robot en cada competición frente a lo que prometía */
+const LIGA_MIN=20;   // con menos jugadas la liga es "nueva" para el robot y no se juzga
+function compTrust(history){ const C={};
+  for(const x of history){ if(!x.actual||!Array.isArray(x.picks)||!x.inputs||!x.inputs.comp) continue; const k=compKey(x.inputs.comp); if(!k) continue;
+    const c=C[k]||(C[k]={name:x.inputs.comp,n:0,ok:0,exp:0});
+    for(const pk of x.picks){ if(!(pk.p>=CONF_MID)) continue; const h=pickHit(pk,x.actual); if(h===null) continue; c.n++; if(h) c.ok++; c.exp+=pk.p; } }
+  for(const k in C){ const c=C[k]; c.rate=c.n?c.ok/c.n:0; c.ratio=c.exp?c.ok/c.exp:1;
+    c.tag=c.n<LIGA_MIN?'nueva':c.ratio>=0.97?'confiable':c.ratio<0.92?'observacion':'normal'; }
+  return C; }
 /* Memoria por equipo: compara lo que cada equipo hizo con lo que el modelo proyectaba, con freno para pocos partidos */
 const plainKey=n=>String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 // Clave para reconocer un mismo equipo o competición aunque se escriba distinto: sin mayúsculas, tildes, siglas de club ni artículos,
@@ -977,7 +1014,12 @@ const COMP_NAMES={'chi.1':['Campeonato Nacional','Primera División de Chile','L
  'eng.fa':['FA Cup'],'esp.copa_del_rey':['Copa del Rey'],'fifa.world':['Mundial','Copa del Mundo','World Cup'],
  'fifa.worldq.conmebol':['Eliminatorias Sudamericanas','Eliminatorias CONMEBOL','Clasificatorias'],'fifa.worldq.uefa':['Eliminatorias UEFA','Eliminatorias Europeas'],
  'uefa.nations':['Liga de las Naciones UEFA','Liga de las Naciones','Liga de Naciones','Nations League','UEFA Nations League'],'concacaf.nations.league':['Liga de Naciones CONCACAF','CONCACAF Nations League'],
- 'fifa.friendly':['Amistoso','Amistosos','Amistoso internacional','Friendly']};
+ 'fifa.friendly':['Amistoso','Amistosos','Amistoso internacional','Friendly'],
+ 'bra.2':['Brasileirão Serie B','Brasileirao B','Serie B Brasil'],'arg.2':['Primera Nacional','Primera B Nacional','Nacional B'],'mex.2':['Liga de Expansión MX','Liga Expansión'],
+ 'eng.3':['League One','EFL League One'],'ita.2':['Serie B Italia','Serie BKT'],'ger.2':['2. Bundesliga','Segunda Bundesliga'],'fra.2':['Ligue 2'],
+ 'ksa.1':['Saudi Pro League','Liga Saudí','Roshn Saudi League'],'jpn.1':['J1 League','J League','Liga Japonesa'],'aus.1':['A-League','A League'],
+ 'afc.champions':['AFC Champions League','Champions Asiática'],'eng.league_cup':['Carabao Cup','EFL Cup','Copa de la Liga'],'ita.coppa_italia':['Coppa Italia','Copa Italia'],
+ 'ger.dfb_pokal':['DFB Pokal','Copa de Alemania'],'fifa.cwc':['Mundial de Clubes','Club World Cup'],'conmebol.recopa':['Recopa'],'concacaf.champions':['Concachampions','Concacaf Champions Cup']};
 const COMP_ALIAS={};
 for(const [slug,names] of Object.entries(COMP_NAMES)) for(const n of names){ const k=teamKey(n); if(COMP_ALIAS[k]&&COMP_ALIAS[k]!==slug) COMP_ALIAS[k]=null; else COMP_ALIAS[k]=slug; }
 const compCache=new Map();
@@ -1632,6 +1674,10 @@ function renderRobot(){
   h+=`<h3>Aciertos por tipo de jugada</h3><div class="tablewrap"><table class="plain"><thead><tr><th>Jugadas del robot${tot.n?` · ${pc(tot.ok/tot.n)} de acierto`:''}</th><th>Aciertos</th><th>Ajuste aprendido</th><th>Confianza aprendida</th></tr></thead><tbody>${
     Object.keys(PICKNAMES).map(k=>{ const l=PICKNAMES[k], is2=k==='h2g', isHt=k==='htg'||k==='htr'||is2, c=isHt?(cal.ht||0.45):(cal[k]||1), ch=isHt?Math.abs(c-0.45)>0.004:(k!=='goals'&&Math.abs(c-1)>0.005);
       return `<tr><td>${l}</td><td>${lr[k].n?lr[k].ok+' de '+lr[k].n:'<span class="muted">Sin datos</span>'}</td><td style="${ch?'color:var(--accent);font-weight:600':''}">${k==='goals'?'<span class="muted">Usa el modelo de goles</span>':is2?pc(1-c)+' de los goles en el 2T':isHt?pc(c)+' de los goles en el 1T':'×'+f2(c)}</td><td>${(()=>{ const t=cal.trust&&cal.trust[k]; if(!t||!t.n) return '<span class="muted">Sin datos</span>'; const d=Math.abs(t.f-1)>0.005; return `<span style="${d?'color:'+(t.f<1?'var(--bad)':'var(--good)')+';font-weight:600':''}">×${f2(t.f)}</span>`; })()}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">Confianza aprendida: si en un mercado el robot acierta menos de lo que promete, baja sus probabilidades ahí (×0.90 = 10% menos) y deja de recomendar jugadas dudosas; si acierta más, las sube un poco.</p>`;
+  const lgs=Object.values(state.ctrust||{}).filter(c=>c.n).sort((x,y)=>y.n-x.n);
+  if(lgs.length) h+=`<h3 style="margin-top:14px">Aciertos por liga</h3><div class="tablewrap"><table class="plain"><thead><tr><th>Liga</th><th>Jugadas</th><th>Acierto</th><th>Prometido</th><th>Estado</th></tr></thead><tbody>${
+    lgs.slice(0,40).map(c=>`<tr><td>${esc(c.name)}</td><td>${c.n}</td><td>${pc(c.rate)}</td><td class="muted">${pc(c.exp/c.n)}</td><td>${c.tag==='confiable'?'<span class="pill good">Confiable</span>':c.tag==='observacion'?'<span class="pill bad">En observación</span>':c.tag==='nueva'?'<span class="pill">Nueva</span>':'<span class="pill">Normal</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small muted">Confiable: acierta lo que promete o más. En observación: acierta claramente menos (8% bajo lo prometido); sus partidos no aparecen en las recomendaciones salvo que elijas "Todo". Nueva: menos de ${LIGA_MIN} jugadas, todavía no se juzga.</p>`;
   const teams=Object.values(state.prof||{}).sort((x,y)=>y.n-x.n).slice(0,40);
   if(teams.length) h+=`<details class="sec" style="margin-top:10px"><summary><span>Equipos que conozco <small>${teams.length}</small></span></summary><div class="tablewrap"><table class="plain"><thead><tr><th>Equipos que conozco</th><th>Partidos</th><th>Ataque</th><th>Goles recibidos</th><th>1T: marca / recibe</th><th>Córners: genera / concede</th><th>Aciertos</th></tr></thead><tbody>${
     teams.map(T=>`<tr><td>${esc(T.name)}</td><td>${T.n}</td><td>×${f2(T.att)}</td><td>×${f2(T.def)}</td><td>${pc(T.s1f)} / ${pc(T.s1a)}</td><td>×${f2(T.cf.corners)} / ×${f2(T.ca.corners)}</td><td>${T.rn?T.ok+' de '+T.rn:''}</td></tr>`).join('')}</tbody></table></div><p class="small muted">Ataque y goles recibidos comparan lo que hizo cada equipo con lo que proyectaba el modelo (×1.00 es igual a lo proyectado). Con pocos partidos el ajuste es pequeño a propósito.</p></details>`;
@@ -1901,6 +1947,8 @@ function buildReport(){
   const fam=legStats(H); for(const k in fam){ const f=fam[k]; add(`  ${k}: n=${f.n}, acertadas ${f.w} (${P(f.w,f.n)}), prob media robot ${P(f.pr/f.n,1)}`); }
   add('\n## 7. Equipos con 2 o más partidos (ataque, goles recibidos, reparto 1T, aciertos)');
   Object.values(state.prof||{}).filter(T=>T.n>=2).sort((u,v)=>v.n-u.n).slice(0,80).forEach(T=>add(`  ${T.name}: n=${T.n} · x${r2(T.att)} · x${r2(T.def)} · 1T marca ${P(T.s1f,1)} recibe ${P(T.s1a,1)} · córners x${r2(T.cf.corners)}/x${r2(T.ca.corners)} · remates x${r2(T.cf.shots)}/x${r2(T.ca.shots)} · tarjetas x${r2(T.cf.cards)}/x${r2(T.ca.cards)} · ${T.ok}/${T.rn}`));
+  add('\n## 8b. Aciertos de jugadas por liga (acierto · prometido · estado)');
+  Object.values(state.ctrust||{}).filter(c=>c.n).sort((u,v)=>v.n-u.n).forEach(c=>add(`  ${c.name}: ${c.ok}/${c.n} (${P(c.ok,c.n)}) · prometido ${P(c.exp,c.n)} · ${c.tag}`));
   add('\n## 8. Competiciones (factor de goles, aciertos)');
   Object.values(state.comp||{}).sort((u,v)=>v.n-u.n).forEach(c=>add(`  ${c.name}: n=${c.n} · x${r2(c.f)} · ${c.ok}/${c.rn}`));
   add('\n## 9. Mayores fallos del robot (menor probabilidad dada al resultado real)');
@@ -1914,6 +1962,9 @@ function buildReport(){
 }
 function copyArea(t,done){ let ok=false; try{ t.focus(); t.select(); t.setSelectionRange(0,t.value.length); ok=document.execCommand('copy'); }catch(e){}
   if(ok){ done(true); return; } try{ navigator.clipboard.writeText(t.value).then(()=>done(true),()=>done(false)); }catch(e){ done(false); } }
+{ const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+  if(u&&u.id){ $('tgId').textContent=u.id; $('btnTgId').hidden=false; } else $('tgId').textContent='ábrelo desde Telegram para verlo';
+  $('btnTgId').onclick=()=>{ const t=String(u.id); try{ navigator.clipboard.writeText(t).then(()=>toast('Número copiado'),()=>toast(t)); }catch(e){ toast(t); } }; }
 $('btnReport').onclick=()=>{ const t=$('report'); t.value=buildReport(); t.hidden=false; $('btnReportCopy').hidden=false;
   $('reportMsg').textContent=`Informe generado (${t.value.length.toLocaleString('es-CL')} caracteres). Cópialo y pégalo en el chat.`; };
 $('btnReportCopy').onclick=()=>{ const t=$('report'), done=ok=>$('reportMsg').textContent=ok?'Informe copiado. Pégalo en el chat con Claude.':'No se pudo copiar solo: mantén presionado el texto, elige "Seleccionar todo" y copia.';
@@ -1977,7 +2028,9 @@ function parseEvent(e,slug,lname){
   if(m.shots&&m.corners){ const cd=[0,0]; for(const d of det){ if(d.yellowCard||d.redCard){ const tid=String(d.team&&d.team.id); if(tid===m.home.id) cd[0]++; else if(tid===m.away.id) cd[1]++; } } m.cards=cd; }
   // Cronología de goles: se valida contra el marcador final (los autogoles pueden venir con el equipo del autor)
   const gl=det.filter(d=>d.scoringPlay&&!d.shootout).map(d=>({tid:String(d.team&&d.team.id),min:parseInt((d.clock&&d.clock.displayValue)||'',10),og:!!d.ownGoal,v:Number(d.clock&&d.clock.value)||0})).sort((p,q)=>p.v-q.v);
-  if(m.done&&gl.every(g=>isFinite(g.min))&&(gl.length||m.shots)){   // un 0-0 sin estadísticas puede ser solo falta de datos
+  m.period=Number((c.status&&c.status.period)||0); m.clock=(c.status&&c.status.displayClock)||'';
+  if(m.state==='in'&&m.home.score+m.away.score===0){ m.ht=[0,0]; m.first=-1; }   // en vivo y 0-0: no hay goles que ubicar
+  else if((m.done||m.state==='in')&&gl.every(g=>isFinite(g.min))&&(gl.length||m.shots)){   // un 0-0 sin estadísticas puede ser solo falta de datos
     for(const flip of [false,true]){ const side=g=>{ let s=g.tid===m.home.id?0:g.tid===m.away.id?1:-1; if(s>=0&&g.og&&flip) s=1-s; return s; };
       const sides=gl.map(side); if(sides.some(s=>s<0)) break;
       const tot=[0,0], ht=[0,0]; sides.forEach((s,i)=>{ tot[s]++; if(gl[i].min<=45) ht[s]++; });
@@ -1985,12 +2038,12 @@ function parseEvent(e,slug,lname){
         if(m.et){ const r=[0,0]; sides.forEach((s,i)=>{ if(gl[i].min<=90) r[s]++; }); m.reg=r; }   // los mercados se pagan a 90 minutos
         break; } } }
   return m; }
-async function dayBoard(slug,day){ const past=day<etDay(Date.now(),5);
-  const d=await getJSON(`${ESPN}${slug}/scoreboard?dates=${day}`,past?12*36e5:3*6e4);
+async function dayBoard(slug,day,ttl){ const past=day<etDay(Date.now(),5);
+  const d=await getJSON(`${ESPN}${slug}/scoreboard?dates=${day}`,ttl||(past?12*36e5:3*6e4));
   const ln=(d.leagues&&d.leagues[0]&&d.leagues[0].name)||'';
   return (d.events||[]).map(e=>parseEvent(e,slug,LNAME[slug]||ln)).filter(Boolean); }
-async function eventData(slug,id,iso){ const ms=Date.parse(iso);
-  for(const day of etDaysTs(ms)){ try{ const f=(await dayBoard(slug,day)).find(x=>x.id===String(id)); if(f) return f; }catch(e){} } return null; }
+async function eventData(slug,id,iso,ttl){ const ms=Date.parse(iso);
+  for(const day of etDaysTs(ms)){ try{ const f=(await dayBoard(slug,day,ttl)).find(x=>x.id===String(id)); if(f) return f; }catch(e){} } return null; }
 /* Partidos de un día local en las competiciones elegidas */
 async function dayMatches(ds,only){
   const lgs=only?LEAGUES.filter(l=>l[0]===only):LEAGUES, days=etDaysLocal(ds), jobs=[];
@@ -2094,6 +2147,42 @@ async function autoSettle(){
     else { updateDue(); if(document.body.dataset.tab==='historial'&&!openId) renderHistory(); }
   } catch(e){} finally{ settling=false; } }
 
+/* ---------- En vivo: estado de cada jugada guardada mientras se juega el partido ---------- */
+// Una jugada de la combinada (código "ln:goals:total:o:2.5", "htr:1X"...) se lee igual que una jugada del robot
+function codePick(code){ const c=String(code).split(':');
+  if(c[0]==='ln'&&c.length===5) return {st:c[1],s:c[2],o:c[3]==='o'?1:0,l:Number(c[4])};
+  if(c[0]==='htr') return {st:'htr',r:c[1]};
+  return null; }
+function liveState(pk,d){
+  const half2=d.period>=2||/HT|half/i.test(d.detail||''), end=d.done, tot=v=>pk.s==='home'?v[0]:pk.s==='away'?v[1]:v[0]+v[1];
+  if(pk.st==='htr'){ if(!d.ht) return {k:'wait',t:'Sin datos del 1T'}; const r=d.ht[0]>d.ht[1]?'1':d.ht[0]===d.ht[1]?'X':'2', ok=pk.r.indexOf(r)>=0;
+    return half2?(ok?{k:'win',t:'Ganada ✓'}:{k:'lose',t:'Perdida'}):(ok?{k:'live',t:'Va ganando'}:{k:'risk',t:'Por ahora no'}); }
+  let cur, fin=end;
+  if(pk.st==='goals') cur=tot([d.home.score,d.away.score]);
+  else if(pk.st==='htg'){ if(!d.ht) return {k:'wait',t:'Sin datos del 1T'}; cur=d.ht[0]+d.ht[1]; fin=half2||end; }
+  else if(pk.st==='h2g'){ if(!half2) return {k:'wait',t:'Empieza en el 2º tiempo'}; if(!d.ht) return {k:'wait',t:'Sin datos del 1T'}; cur=d.home.score+d.away.score-d.ht[0]-d.ht[1]; }
+  else { const v=d[pk.st]; if(!v) return {k:'wait',t:'ESPN no publica este dato en vivo'}; cur=tot(v); }
+  const lim=Math.floor(pk.l);
+  if(pk.o){ if(cur>pk.l) return {k:'win',t:`Ganada ✓ (${cur})`}; if(fin) return {k:'lose',t:`Perdida (${cur})`}; const need=lim+1-cur; return {k:need<=1?'live':'risk',t:`Va ${cur} · falta${need>1?'n':''} ${need}`}; }
+  if(cur>pk.l) return {k:'lose',t:`Perdida (${cur})`}; if(fin) return {k:'win',t:`Ganada ✓ (${cur})`};
+  return lim-cur===0?{k:'risk',t:`Al límite (${cur} de máx. ${lim})`}:{k:'live',t:`Va bien (${cur} de máx. ${lim})`}; }
+const liveItems=()=>{ const now=Date.now(); return state.history.filter(x=>!x.actual&&x.inputs&&x.inputs.ev&&now>=Date.parse(x.inputs.ev.t)-3*6e4&&now<=Date.parse(x.inputs.ev.t)+3.2*36e5); };
+let liveBusy=false;
+async function refreshLive(){
+  const items=liveItems(), card=$('liveCard'); if(!items.length){ card.hidden=true; return; } if(liveBusy||document.hidden) return; liveBusy=true;
+  try{ const got=await pool(items,4,x=>eventData(x.inputs.ev.lg,x.inputs.ev.id,x.inputs.ev.t,45e3));
+    const rows=items.map((x,i)=>({x,d:got[i]})).filter(z=>z.d&&(z.d.state==='in'||z.d.state==='post'));
+    card.hidden=!rows.length; if(!rows.length) return;
+    $('liveCount').textContent=rows.filter(z=>z.d.state==='in').length+' en juego'; $('liveCount').classList.add('dot');
+    $('liveList').innerHTML=rows.map(({x,d})=>{ const hn=esc(x.inputs.home.name), an=esc(x.inputs.away.name);
+      const mine=(x.picks||[]).filter(pk=>pk.p>=CONF_MID).sort((u,v)=>v.p-u.p), bets=(x.bets||[]).map(b=>({b,pk:codePick(b.c)}));
+      const line=(pk,lab,sub)=>{ const z=liveState(pk,d), cls={win:'win',lose:'lose',live:'live',risk:'risk',wait:'void'}[z.k]; return `<div class="lvp"><div>${lab}<small>${sub}</small></div><span class="st ${cls}">${esc(z.t)}</span></div>`; };
+      return `<div class="lv"><div class="lvh"><b class="hc">${hn}</b><span class="lvs num">${d.home.score}–${d.away.score}</span><b class="ac">${an}</b></div>
+        <div class="lvm">${d.state==='post'?'Terminado · el robot registra el resultado en un momento':esc(d.detail||d.clock||'')}${d.corners?` · córners ${d.corners[0]}-${d.corners[1]}`:''}${d.cards?` · tarjetas ${d.cards[0]}-${d.cards[1]}`:''}</div>
+        ${bets.length?`<h3>Tu combinada</h3>`+bets.map(({b,pk})=>pk?line(pk,esc(codeLabel(b.c,hn,an)),'Jugada de tu combinada'):`<div class="lvp"><div>${esc(codeLabel(b.c,hn,an))}</div><span class="st void">Se revisa al final</span></div>`).join(''):''}
+        ${mine.length?`<h3>Jugadas del robot</h3>`+mine.map(pk=>{ const q=pickParts(pk,hn,an); return line(pk,q.main,`${q.sub} · ${pc(pk.p)}`); }).join(''):''}</div>`; }).join('');
+  } catch(e){} finally{ liveBusy=false; } }
+
 /* ---------- Pantalla del robot automático ---------- */
 const LSA='analista-auto-v1';
 let autoDay=[], autoRun=null, autoSeq=0;
@@ -2182,16 +2271,21 @@ function pickParts(pk,hn,an){
 function renderRecs(){
   const box=$('autoRecs'), run=autoRun, ds=$('autoDate').value||localDate();
   if(!run||run.ds!==ds){ box.innerHTML=`<p class="small muted" style="max-width:60ch">Pulsa el botón y el robot revisará todos los partidos de ${esc(dayWord(ds))} que faltan por jugarse. Te mostrará solo las jugadas en que tiene confianza alta o media.</p>`; return; }
-  const hiOnly=$('autoMin').value==='hi', tr=(state.cal&&state.cal.trust)||{}, groups=[];
-  let nHi=0, nMid=0;
-  for(const it of run.items){ const ps=it.picks.filter(pk=>{ const c=confOf(pk.p); return c&&(!hiOnly||c==='alta'); }).sort((u,v)=>v.p-u.p).slice(0,3);   // hasta 3 por partido
-    if(!ps.length) continue; ps.forEach(pk=>confOf(pk.p)==='alta'?nHi++:nMid++); groups.push({it,ps}); }
+  const mode=$('autoMin').value, hiOnly=mode==='hi', tr=(state.cal&&state.cal.trust)||{}, CT=state.ctrust||{}, groups=[];
+  let nHi=0, nMid=0, hidden=0;
+  for(const it of run.items){ const lt=CT[compKey(it.lname)], tag=lt?lt.tag:'nueva';
+    // Ligas donde el robot viene acertando menos de lo que promete: se ocultan (salvo "Todo"); "Solo ligas confiables" deja solo las probadas
+    if((tag==='observacion'&&mode!=='all')||(mode==='rel'&&tag!=='confiable')){ if(it.picks.some(pk=>confOf(pk.p))) hidden++; continue; }
+    const ps=it.picks.filter(pk=>{ const c=confOf(pk.p); return c&&(!hiOnly||c==='alta'); }).sort((u,v)=>v.p-u.p).slice(0,3);   // hasta 3 por partido
+    if(!ps.length) continue; ps.forEach(pk=>confOf(pk.p)==='alta'?nHi++:nMid++); groups.push({it,ps,lt}); }
   groups.sort((u,v)=>v.ps[0].p-u.ps[0].p);
-  if(!groups.length){ box.innerHTML=`<p class="small muted">El robot revisó ${run.items.length} partidos y no encuentra jugadas con confianza ${hiOnly?'alta':'alta o media'}. Prefiere no recomendar antes que arriesgar.</p>`; return; }
+  const hidTxt=hidden?`<p class="small muted">${hidden} partido${hidden>1?'s':''} oculto${hidden>1?'s':''} por ser de ligas ${mode==='rel'?'que aún no están probadas':'donde el robot viene acertando menos de lo que promete'}. Elige "Todo" para verlos.</p>`:'';
+  if(!groups.length){ box.innerHTML=`<p class="small muted">El robot revisó ${run.items.length} partidos y no encuentra jugadas con confianza ${hiOnly?'alta':'alta o media'}${mode==='rel'?' en ligas confiables':''}. Prefiere no recomendar antes que arriesgar.</p>`+hidTxt; return; }
   box.innerHTML=`<div class="rsum"><span class="pill">${groups.length} partido${groups.length>1?'s':''}</span>${nHi?`<span class="pill good">${nHi} confianza alta</span>`:''}${nMid?`<span class="pill acc">${nMid} confianza media</span>`:''}</div>
     <div class="legend"><span><i style="background:var(--good)"></i>Alta: 70% o más</span><span><i style="background:var(--accent)"></i>Media: 60% a 69%</span><span>Cuota justa: lo mínimo que debería pagar tu casa</span></div>
-    <div class="recs">${groups.map(({it,ps})=>{ const hn=esc(it.hn), an=esc(it.an);
-      return `<div class="rgroup"><div class="rgh"><div><div class="t">${hn} <span class="muted">vs</span> ${an}</div><small>${hhmmL(it.t)} · ${esc(it.lname)}${it.est?' · liga sin estadísticas: datos estimados':''}</small></div><button type="button" class="mini" data-aid="${esc(it.id)}">Ver análisis</button></div>
+    ${hidTxt}<div class="recs">${groups.map(({it,ps,lt})=>{ const hn=esc(it.hn), an=esc(it.an);
+      const lg=!lt||lt.tag==='nueva'?`<span class="pill">Liga nueva para el robot${lt?` · ${lt.n} jugadas`:''}</span>`:lt.tag==='confiable'?`<span class="pill good">Liga confiable · acierta ${pc(lt.rate)} (${lt.n})</span>`:lt.tag==='observacion'?`<span class="pill bad">Liga en observación · ${pc(lt.rate)} (${lt.n})</span>`:`<span class="pill">Liga normal · ${pc(lt.rate)} (${lt.n})</span>`;
+      return `<div class="rgroup"><div class="rgh"><div><div class="t">${hn} <span class="muted">vs</span> ${an}</div><small>${hhmmL(it.t)} · ${esc(it.lname)}${it.est?' · liga sin estadísticas: datos estimados':''}</small><div style="margin-top:4px">${lg}</div></div><button type="button" class="mini" data-aid="${esc(it.id)}">Ver análisis</button></div>
         ${ps.map(pk=>{ const c=confOf(pk.p), t=tr[pk.st], q=pickParts(pk,hn,an);
           return `<div class="rpick ${c==='alta'?'hi':''}"><i class="dot" aria-hidden="true"></i><div class="w">${q.main}<small>${q.sub} · confianza ${c}${t&&t.n>=5?` · en este mercado acierta ${t.ok} de ${t.n}`:''}</small></div><div class="pp num">${pc(pk.p)}<small>cuota justa ${fair(pk.p)}</small></div></div>`; }).join('')}</div>`; }).join('')}</div>
     <p class="small muted">La confianza ya incluye lo que el robot aprendió de sus aciertos en cada mercado. Apuesta solo si tu casa paga más que la cuota justa.</p>`; }
@@ -2207,6 +2301,8 @@ function renderHome(){ const k=kpiHtml();
 $('autoRecs').addEventListener('click',e=>{ const b=e.target.closest('button[data-aid]'); if(b) openAuto(b.dataset.aid,b); });
 try{ const r=JSON.parse(localStorage.getItem(LSA)); if(r&&r.ds===localDate()&&Array.isArray(r.items)) autoRun=r; }catch(e){}
 window.__autoReady=true; renderHome(); loadAuto();
+setTimeout(refreshLive,3000); setInterval(refreshLive,60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshLive(); });
 setTimeout(autoSettle,2500); setInterval(autoSettle,10*6e4);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) autoSettle(); });   // al volver a la app
 </script>

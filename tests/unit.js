@@ -70,6 +70,11 @@ t('estadísticas en cero de ESPN se descartan (no son un partido real)',()=>{
   const e=ev(); e.competitions[0].competitors.forEach(k=>k.statistics=[{name:'totalShots',displayValue:'0'},{name:'shotsOnTarget',displayValue:'0'},{name:'wonCorners',displayValue:'0'}]);
   const m=H.parseEvent(e,'fifa.friendly'); assert.ok(!m.shots&&!m.corners&&!m.cards); });
 
+t('ligas: confiable / en observación / nueva según aciertos frente a lo prometido',()=>{
+  const mk=(comp,hit,n)=>Array.from({length:n},(_,i)=>({inputs:{comp},actual:{h:i<hit?3:0,a:0},picks:[{st:'goals',s:'total',l:2.5,o:1,p:0.75}]}));
+  const C=H.compTrust([...mk('España · LaLiga',20,25),...mk('Bolivia · Primera',14,25),...mk('Chile · Primera División',5,5)]);
+  assert.strictEqual(C[H.compKey('LaLiga')].tag,'confiable'); assert.strictEqual(C[H.compKey('Bolivia · Primera')].tag,'observacion'); assert.strictEqual(C[H.compKey('Chile · Primera División')].tag,'nueva'); });
+
 // --- Aprendizaje ---
 t('confianza aprendida dentro de sus límites y casi neutra con pocos datos',()=>{ const T=H.trustCal([{ts:Date.now(),actual:{h:0,a:0},picks:[{st:'goals',s:'total',l:2.5,o:1,p:0.8}]}]); assert.ok(T.goals.f<1&&T.goals.f>0.94,'f='+T.goals.f); });
 

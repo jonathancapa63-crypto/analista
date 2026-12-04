@@ -1,0 +1,24 @@
+# Aviso diario por Telegram: cada mañana el robot analiza los partidos del día y envía sus recomendaciones al bot.
+# Necesita dos secretos del repositorio (Settings → Secrets and variables → Actions):
+#   TELEGRAM_BOT_TOKEN  el token que entrega @BotFather
+#   TELEGRAM_CHAT_ID    tu número de chat (aparece en la app: Robot → Aviso diario por Telegram)
+name: Aviso diario por Telegram
+on:
+  schedule:
+    - cron: '43 11 * * *'   # 08:43 hora de Chile en verano (07:43 en invierno)
+  workflow_dispatch: {}      # botón "Run workflow" para probarlo a mano
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Analizar y enviar
+        run: node scripts/aviso-diario.js
+        env:
+          TZ: America/Santiago
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
