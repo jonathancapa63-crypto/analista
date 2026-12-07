@@ -17,7 +17,7 @@ const viaCurl=r=>execFile('curl',['--silent','--show-error','--compressed','--ma
     await pg.waitForFunction(()=>document.querySelectorAll('#autoList .am').length>0,null,{timeout:150000}); });
   await step('robot analiza y recomienda',async()=>{ await pg.click('#btnAutoRun'); await pg.waitForFunction(()=>/Listo|No quedan/.test(document.getElementById('autoMsg').textContent),null,{timeout:300000});
     if(!/Listo/.test(await pg.textContent('#autoMsg'))) throw new Error(await pg.textContent('#autoMsg')); });
-  await step('abre un análisis desde una recomendación',async()=>{ const bt=await pg.$('#autoRecs button[data-aid]'); if(!bt) throw new Error('sin recomendaciones'); await bt.click();
+  await step('abre un análisis desde una recomendación',async()=>{ const sm=await pg.$('#autoRecs details.rgc > summary'); if(!sm) throw new Error('sin recomendaciones'); await sm.click(); const bt=await pg.$('#autoRecs details.rgc[open] button[data-aid]'); await bt.click();
     await pg.waitForFunction(()=>document.body.dataset.tab==='robot',null,{timeout:120000}); });
   await step('el análisis conserva cuotas y datos extra de ESPN',async()=>{ const z=await pg.evaluate(()=>({ou:!!current.m.ou,odds:!!current.m.odds,ev:!!current.m.ev,extra:current.m.home.cardsA!=null}));
     if(!z.ev||!z.extra) throw new Error(JSON.stringify(z)); if(!z.ou) console.log('      (este partido no trae línea de más/menos)'); });

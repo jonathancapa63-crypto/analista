@@ -301,7 +301,7 @@ body[data-tab="memoria"] [data-pane~="memoria"]{display:flex}
 .rec .pp{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
 .rec .pp small{display:block;font-size:11px;font-weight:500;color:var(--muted)}
 .recs{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}
-@media (max-width:420px){ .am{grid-template-columns:44px 1fr} .am .ctl{grid-column:1/-1} }
+@media (max-width:420px){ .am{grid-template-columns:44px minmax(0,1fr) auto;gap:8px;padding:10px} .am .ctl .mini{padding:7px 9px} }
 /* Navegación en 4 secciones + vistas internas */
 .subnav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:-4px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
 .subnav::-webkit-scrollbar{display:none}
@@ -345,7 +345,7 @@ body:not([data-tab="analisis"]) .hteam b{font-size:18px}
 .rsum{display:flex;gap:6px;flex-wrap:wrap}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
-.am .tag2{display:block;margin-top:3px}
+.am .tag2{display:inline-block;margin-top:3px;width:fit-content}
 @media (max-width:420px){ .kpis{grid-template-columns:repeat(2,1fr)} }
 .card.live{box-shadow:inset 0 3px 0 var(--bad)}
 .lv{background:var(--surface2);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -357,12 +357,57 @@ body:not([data-tab="analisis"]) .hteam b{font-size:18px}
 .lvp small{display:block;color:var(--muted);font-size:12px}
 .st.risk{color:var(--warn);background:rgba(255,182,72,.13)}
 @keyframes blink{50%{opacity:.35}} .pill.bad.dot::before{content:"● ";animation:blink 1.2s infinite}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{font-size:22px}
+.brand .small{display:block;margin-top:-1px}
+h2{font-size:23px}
+.card{border:1px solid rgba(255,255,255,.04)}
+/* Tarjetas desplegables */
+details.acc{background:var(--surface2);border-radius:16px;overflow:hidden;border:1px solid transparent;transition:border-color .2s ease}
+details.acc[open]{border-color:var(--line)}
+details.acc>summary{list-style:none;cursor:pointer;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary:active{background:rgba(255,255,255,.03)}
+.accb{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.sm{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sm .t{font-family:var(--display);font-size:19px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.sm small{color:var(--muted);font-size:12.5px}
+.sm img,.lvsl img,.am .tt img{width:18px;height:18px;object-fit:contain;flex:none}
+.nologo{display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--line);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.chips .pill{font-size:11.5px;padding:2px 9px}
+.pill.cnt{color:var(--text);background:var(--line)}
+.side{display:flex;align-items:center;gap:10px}
+.best{font-family:var(--display);font-size:26px;font-weight:800;line-height:1;text-align:right;color:var(--accent)}
+.best.hi{color:var(--good)}
+.best small{display:block;font-family:var(--body);font-size:10.5px;font-weight:500;color:var(--muted)}
+.chev{width:30px;height:30px;border-radius:50%;background:var(--bg);display:grid;place-items:center;flex:none}
+.chev::before{content:"";width:7px;height:7px;border-right:2px solid var(--text);border-bottom:2px solid var(--text);transform:translateY(-2px) rotate(45deg);transition:transform .2s ease}
+details[open]>summary .chev::before{transform:translateY(2px) rotate(-135deg)}
+button.wide{width:100%;margin-top:2px}
+.rsum{align-items:center}
+.rsum .mini{margin-left:auto}
+.lgc>summary .sm b{font-size:14px;letter-spacing:.02em}
+.lgc .accb{gap:6px}
+.lgc .am{background:var(--bg)}
+.lvsl{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lvsl .tn{display:flex;align-items:center;gap:7px;font-weight:600;overflow-wrap:anywhere;min-width:0}
+.lvsl b{font-family:var(--display);font-size:22px;font-weight:800;line-height:1}
+.lvc .lvm{text-align:left}
+.lvc .lvp{background:var(--bg)}
+.recs,.hist{gap:10px}
+.why .say{background:var(--bg)}
+.rpick.tap{cursor:pointer}
+.rpick.tap:active{transform:scale(.99)}
+.rpick .w{font-size:15px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>Analista de partidos</h1><span class="pill" id="syncPill">Cargando memoria</span>
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 44 44" aria-hidden="true"><rect x="7" y="13" width="30" height="22" rx="6" fill="none" stroke="#ffd34d" stroke-width="2.6"/><circle cx="16" cy="23" r="3" fill="#ffd34d"/><circle cx="28" cy="23" r="3" fill="#ffd34d"/><path d="M17 30h10M22 13V7" stroke="#ffd34d" stroke-width="2.6" stroke-linecap="round"/><circle cx="22" cy="5.5" r="2.5" fill="#ffd34d"/></svg>
+    <div><h1>Analista de partidos</h1><span class="small muted">Robot de análisis de fútbol</span></div></div>
+  <span class="pill" id="syncPill">Cargando memoria</span>
 </header>
 <button type="button" class="duebar" id="dueBar" hidden></button>
 <nav class="maintabs" id="mainTabs" role="tablist" aria-label="Secciones">
@@ -582,7 +627,7 @@ const LEAGUES=[['chi.1','Chile · Primera División'],['arg.1','Argentina · Lig
  ['eng.league_cup','Inglaterra · Copa de la Liga'],['ita.coppa_italia','Italia · Copa Italia'],['ger.dfb_pokal','Alemania · Copa de Alemania'],
  ['fifa.cwc','Mundial de Clubes'],['conmebol.recopa','Recopa Sudamericana'],['concacaf.champions','Concachampions']];
 const LNAME=Object.fromEntries(LEAGUES);
-const APP_VERSION='v33 · 2026-12-04';
+const APP_VERSION='v34 · 2026-12-07';
 const TRAIN_MAX=500;        // partidos recientes que usa el ajuste de ponderaciones
 const MU = 1.35;            // goles promedio por equipo y partido (referencia)
 const RHO = -0.10;          // corrección Dixon-Coles para marcadores bajos
@@ -1527,18 +1572,18 @@ function analyze(m){
     ${(()=>{ const v=verdict(m,r,picks,xr), L=c=>`${codeLabel(c.code,hn,an)} (${pc(c.p)})`;
       return v.bet?`<div class="verdict go"><b>Jugada principal · confianza ${confOf(v.best.p)}</b>${L(v.best)}.${v.list.length>1?' También: '+v.list.slice(1).map(L).join('; ')+'.':''}</div>`
         :`<div class="verdict no"><b>No apostar</b>Ninguna jugada llega a ${Math.round(v.thr*100)}% (confianza media). La más alta es ${L(v.best)}.${v.strict?` Subí la exigencia porque mis jugadas sobre 60% venían acertando ${v.ok} de ${v.n}.`:''}</div>`; })()}
-    <div class="say">${op.html}</div>
+    <details class="acc why"><summary><div class="sm"><b>¿Por qué lo dice el robot?</b><small>Su razonamiento completo, paso a paso</small></div><i class="chev" aria-hidden="true"></i></summary><div class="accb"><div class="say">${op.html}</div></div></details>
     <div class="tablewrap"><table class="plain"><thead><tr><th></th><th>Gana ${hn}</th><th>Empate</th><th>Gana ${an}</th></tr></thead><tbody>
       <tr><td>Modelo base</td><td>${bq1}%</td><td>${bqx}%</td><td>${bq2}%</td></tr>
       <tr><td>Robot</td><td>${r1}%</td><td>${rx}%</td><td>${r2}%</td></tr></tbody></table></div>
     <div><h3>Mis jugadas recomendadas</h3>
     ${(()=>{ const ok=picks.filter(pk=>pk.p>=CONF_MID).sort((u,v)=>v.p-u.p), lab=pk=>pk.st==='htr'?(pk.r.length>1?{'1X':hn+' o empate','X2':an+' o empate','12':'Sin empate'}[pk.r]:{'1':'Gana '+hn,'X':'Empate','2':'Gana '+an}[pk.r]):{total:'Partido',home:hn,away:an}[pk.s]+' · '+(pk.o?'Más de ':'Menos de ')+pk.l.toFixed(1);
       const miss=Object.keys(PICKNAMES).filter(k=>!picks.some(pk=>pk.st===k&&pk.p>=CONF_MID));
-      return (ok.length?`<div class="tablewrap"><table class="plain"><thead><tr><th>Estadística</th><th>Jugada</th><th>Prob.</th><th>Confianza</th></tr></thead><tbody>
-        ${ok.map(pk=>`<tr class="tap" data-code="${pickCode(pk)}"><td>${PICKNAMES[pk.st]}</td><td>${lab(pk)}</td><td>${pc(pk.p)}</td><td>${confPill(pk.p)}</td></tr>`).join('')}</tbody></table></div>`
+      return (ok.length?`<div class="recs" style="margin-top:6px">${ok.map(pk=>{ const c=confOf(pk.p);
+          return `<div class="rpick tap ${c==='alta'?'hi':''}" data-code="${pickCode(pk)}" role="button" tabindex="0"><i class="dot" aria-hidden="true"></i><div class="w">${PICKNAMES[pk.st]}<small>${lab(pk)} · confianza ${c} · toca para agregar</small></div><div class="pp num">${pc(pk.p)}<small>cuota justa ${fair(pk.p)}</small></div></div>`; }).join('')}</div>`
         :'<p class="small muted">En este partido no encuentro jugadas con al menos 60% de probabilidad.</p>')
         +(miss.length?`<p class="small muted" style="margin-top:6px">Sin jugada recomendada en: ${miss.map(k=>PICKNAMES[k].toLowerCase()).join(', ')}. Ninguna línea llega a 60%.</p>`:'')
-        +'<p class="small muted" style="margin-top:6px">Confianza alta: 70% o más. Media: entre 60% y 69%. Toca una fila para agregarla a tu combinada.</p>'; })()}</div>
+        +'<p class="small muted" style="margin-top:6px">Confianza alta: 70% o más. Media: entre 60% y 69%. Toca una jugada para agregarla a tu combinada.</p>'; })()}</div>
     <div class="betbox"><h3>Tu combinada</h3>
       <p class="small muted">Agrega las jugadas que vas a apostar. Al registrar el resultado verás cuáles acertaste y si la combinada salió.</p>
       <div class="custom">
@@ -2147,6 +2192,11 @@ async function autoSettle(){
     else { updateDue(); if(document.body.dataset.tab==='historial'&&!openId) renderHistory(); }
   } catch(e){} finally{ settling=false; } }
 
+/* ---------- Tarjetas desplegables: recuerdan cuáles abriste aunque la lista se actualice ---------- */
+const OPEN={recs:new Set(),live:new Set(),lg:new Set()};
+function keepOpen(box,set){ if(box.dataset.kept) return; box.dataset.kept='1';
+  box.addEventListener('toggle',e=>{ const d=e.target; if(!d.matches||!d.matches('details[data-k]')) return; const k=d.dataset.k; if(d.open){ set.add(k); set.delete('closed:'+k); } else { set.delete(k); set.add('closed:'+k); } },true); }
+const logoImg=u=>u?`<img src="${esc(u)}" alt="" loading="lazy">`:'<i class="nologo"></i>';
 /* ---------- En vivo: estado de cada jugada guardada mientras se juega el partido ---------- */
 // Una jugada de la combinada (código "ln:goals:total:o:2.5", "htr:1X"...) se lee igual que una jugada del robot
 function codePick(code){ const c=String(code).split(':');
@@ -2174,13 +2224,21 @@ async function refreshLive(){
     const rows=items.map((x,i)=>({x,d:got[i]})).filter(z=>z.d&&(z.d.state==='in'||z.d.state==='post'));
     card.hidden=!rows.length; if(!rows.length) return;
     $('liveCount').textContent=rows.filter(z=>z.d.state==='in').length+' en juego'; $('liveCount').classList.add('dot');
-    $('liveList').innerHTML=rows.map(({x,d})=>{ const hn=esc(x.inputs.home.name), an=esc(x.inputs.away.name);
+    keepOpen($('liveList'),OPEN.live);
+    $('liveList').innerHTML=rows.map(({x,d})=>{ const hn=esc(x.inputs.home.name), an=esc(x.inputs.away.name), k=x.id;
       const mine=(x.picks||[]).filter(pk=>pk.p>=CONF_MID).sort((u,v)=>v.p-u.p), bets=(x.bets||[]).map(b=>({b,pk:codePick(b.c)}));
-      const line=(pk,lab,sub)=>{ const z=liveState(pk,d), cls={win:'win',lose:'lose',live:'live',risk:'risk',wait:'void'}[z.k]; return `<div class="lvp"><div>${lab}<small>${sub}</small></div><span class="st ${cls}">${esc(z.t)}</span></div>`; };
-      return `<div class="lv"><div class="lvh"><b class="hc">${hn}</b><span class="lvs num">${d.home.score}–${d.away.score}</span><b class="ac">${an}</b></div>
-        <div class="lvm">${d.state==='post'?'Terminado · el robot registra el resultado en un momento':esc(d.detail||d.clock||'')}${d.corners?` · córners ${d.corners[0]}-${d.corners[1]}`:''}${d.cards?` · tarjetas ${d.cards[0]}-${d.cards[1]}`:''}</div>
-        ${bets.length?`<h3>Tu combinada</h3>`+bets.map(({b,pk})=>pk?line(pk,esc(codeLabel(b.c,hn,an)),'Jugada de tu combinada'):`<div class="lvp"><div>${esc(codeLabel(b.c,hn,an))}</div><span class="st void">Se revisa al final</span></div>`).join(''):''}
-        ${mine.length?`<h3>Jugadas del robot</h3>`+mine.map(pk=>{ const q=pickParts(pk,hn,an); return line(pk,q.main,`${q.sub} · ${pc(pk.p)}`); }).join(''):''}</div>`; }).join('');
+      const cnt={win:0,lose:0,go:0};
+      const line=(pk,lab,sub)=>{ const z=liveState(pk,d), cls={win:'win',lose:'lose',live:'live',risk:'risk',wait:'void'}[z.k];
+        if(z.k==='win') cnt.win++; else if(z.k==='lose') cnt.lose++; else cnt.go++;
+        return `<div class="lvp"><div>${lab}<small>${sub}</small></div><span class="st ${cls}">${esc(z.t)}</span></div>`; };
+      const body=(bets.length?`<h3>Tu combinada</h3>`+bets.map(({b,pk})=>pk?line(pk,esc(codeLabel(b.c,hn,an)),'Jugada de tu combinada'):`<div class="lvp"><div>${esc(codeLabel(b.c,hn,an))}</div><span class="st void">Se revisa al final</span></div>`).join(''):'')
+        +(mine.length?`<h3>Jugadas del robot</h3>`+mine.map(pk=>{ const q=pickParts(pk,hn,an); return line(pk,q.main,`${q.sub} · ${pc(pk.p)}`); }).join(''):'');
+      const fin=d.state==='post', min=fin?'Final':esc(d.detail||d.clock||'');
+      return `<details class="acc lvc" data-k="${esc(k)}"${OPEN.live.has(k)?' open':''}><summary>
+          <div class="sm"><div class="lvsl"><span class="tn">${logoImg(d.home.logo)}${hn}</span><b class="num">${d.home.score}</b></div><div class="lvsl"><span class="tn">${logoImg(d.away.logo)}${an}</span><b class="num">${d.away.score}</b></div>
+            <div class="chips"><span class="pill ${fin?'':'bad dot'}">${min}</span>${cnt.win?`<span class="pill good">✓ ${cnt.win}</span>`:''}${cnt.lose?`<span class="pill bad">✗ ${cnt.lose}</span>`:''}${cnt.go?`<span class="pill">⏳ ${cnt.go} en juego</span>`:''}</div></div>
+          <i class="chev" aria-hidden="true"></i></summary>
+        <div class="accb"><div class="lvm">${fin?'Terminado · el robot registra el resultado en un momento':'Actualizado cada minuto'}${d.corners?` · córners ${d.corners[0]}-${d.corners[1]}`:''}${d.cards?` · tarjetas ${d.cards[0]}-${d.cards[1]}`:''}${d.sot?` · a puerta ${d.sot[0]}-${d.sot[1]}`:''}</div>${body}</div></details>`; }).join('');
   } catch(e){} finally{ liveBusy=false; } }
 
 /* ---------- Pantalla del robot automático ---------- */
@@ -2208,16 +2266,20 @@ function renderAutoList(){
   const box=$('autoList'), list=autoDay;
   $('autoCount').textContent=list.length?list.length+' partido'+(list.length===1?'':'s'):'';
   if(!list.length){ box.innerHTML='<p class="small muted">No hay partidos para esta fecha en las competiciones elegidas.</p>'; return; }
-  let h='', last='';
-  for(const m of list){ if(m.lname!==last){ h+=`<div class="lg">${esc(m.lname)}</div>`; last=m.lname; }
-    const live=m.state==='in', fin=m.state==='post', sc=live||fin, sv=savedOf(m.id);
-    const tm=fin?`<span class="pill">${esc(m.detail||'Final')}</span>`:live?`<span class="pill bad">En vivo</span><small>${esc(m.detail)}</small>`:`${hhmmL(m.t)}${m.odds?'<small>con cuotas</small>':''}`;
-    const row=(t)=>`<span>${t.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy">`:''}${esc(t.name)}${sc?`<b>${t.score}</b>`:''}</span>`;
-    let tag=''; if(sv){ if(sv.actual){ const hs=(sv.picks||[]).filter(pk=>pk.p>=CONF_MID).map(pk=>pickHit(pk,sv.actual)).filter(z=>z!==null);
-        tag=`<span class="pill good tag2">Aprendido${hs.length?` · acertó ${hs.filter(Boolean).length} de ${hs.length}`:''}</span>`; }
-      else tag='<span class="pill acc tag2">Pronóstico guardado</span>'; }
-    h+=`<div class="am"><div class="tm">${tm}</div><div class="tt">${row(m.home)}${row(m.away)}${tag}</div><div class="ctl"><button type="button" class="mini" data-aid="${esc(m.id)}">Analizar</button></div></div>`; }
-  box.innerHTML=h; }
+  keepOpen(box,OPEN.lg);
+  const groups=[]; for(const m of list){ let g=groups.find(z=>z.name===m.lname); if(!g) groups.push(g={name:m.lname,ms:[]}); g.ms.push(m); }
+  const few=list.length<=20;   // con pocos partidos todo abierto; con muchos, las ligas cerradas para no hacer una lista eterna
+  box.innerHTML=groups.map(g=>{ const live=g.ms.filter(m=>m.state==='in').length, saved=g.ms.filter(m=>savedOf(m.id)).length, k='lg:'+g.name;
+    const open=!OPEN.lg.has('closed:'+k)&&(OPEN.lg.has(k)||few||live>0);
+    return `<details class="acc lgc" data-k="${esc(k)}"${open?' open':''}><summary><div class="sm"><b>${esc(g.name)}</b>
+      <div class="chips"><span class="pill">${g.ms.length} partido${g.ms.length>1?'s':''}</span>${live?`<span class="pill bad dot">${live} en vivo</span>`:''}${saved?`<span class="pill acc">${saved} guardado${saved>1?'s':''}</span>`:''}</div></div><i class="chev" aria-hidden="true"></i></summary>
+      <div class="accb">${g.ms.map(m=>{ const lv=m.state==='in', fin=m.state==='post', sc=lv||fin, sv=savedOf(m.id);
+        const tm=fin?`<span class="pill">${esc(m.detail||'Final')}</span>`:lv?`<span class="pill bad">En vivo</span><small>${esc(m.detail)}</small>`:`${hhmmL(m.t)}${m.odds?'<small>con cuotas</small>':''}`;
+        const row=t=>`<span>${logoImg(t.logo)}${esc(t.name)}${sc?`<b>${t.score}</b>`:''}</span>`;
+        let tag=''; if(sv){ if(sv.actual){ const hs=(sv.picks||[]).filter(pk=>pk.p>=CONF_MID).map(pk=>pickHit(pk,sv.actual)).filter(z=>z!==null);
+            tag=`<span class="pill good tag2">Aprendido${hs.length?` · acertó ${hs.filter(Boolean).length} de ${hs.length}`:''}</span>`; } else tag='<span class="pill acc tag2">Pronóstico guardado</span>'; }
+        return `<div class="am"><div class="tm">${tm}</div><div class="tt">${row(m.home)}${row(m.away)}${tag}</div><div class="ctl"><button type="button" class="mini" data-aid="${esc(m.id)}">Analizar</button></div></div>`; }).join('')}</div></details>`; }).join('');
+}
 async function loadAuto(){
   const ds=$('autoDate').value||localDate(), lg=$('autoLeague').value;
   const seq=++autoSeq; syncDay(); $('autoCount').textContent=''; $('autoList').innerHTML='<p class="small muted">Descargando partidos…</p>'; $('btnAutoLoad').disabled=true;
@@ -2256,7 +2318,7 @@ $('btnAutoRun').onclick=async()=>{
   const tick=()=>{ $('autoMsg').textContent=`El robot está analizando ${done} de ${evs.length} partidos…`; }; tick();
   await pool(evs,3,async ev=>{ try{ const m=await buildInputs(ev), res=robotCompute(m);
       run.ms[ev.id]=m;
-      run.items.push({id:ev.id,t:ev.t,lname:ev.lname,hn:m.home.name,an:m.away.name,est:!!(m.home.estimated||m.away.estimated),
+      run.items.push({id:ev.id,t:ev.t,lname:ev.lname,hn:m.home.name,an:m.away.name,hl:ev.home.logo||'',al:ev.away.logo||'',est:!!(m.home.estimated||m.away.estimated),
         p:[res.r.p1,res.r.px,res.r.p2],sc:res.r.top[0].h+'-'+res.r.top[0].a,picks:res.picks});
       if($('autoSave').checked&&res.picks.some(pk=>confOf(pk.p))&&saveAutoPrediction(m,res)) saved++;
     }catch(e){} finally{ done++; tick(); } });
@@ -2276,19 +2338,27 @@ function renderRecs(){
   for(const it of run.items){ const lt=CT[compKey(it.lname)], tag=lt?lt.tag:'nueva';
     // Ligas donde el robot viene acertando menos de lo que promete: se ocultan (salvo "Todo"); "Solo ligas confiables" deja solo las probadas
     if((tag==='observacion'&&mode!=='all')||(mode==='rel'&&tag!=='confiable')){ if(it.picks.some(pk=>confOf(pk.p))) hidden++; continue; }
-    const ps=it.picks.filter(pk=>{ const c=confOf(pk.p); return c&&(!hiOnly||c==='alta'); }).sort((u,v)=>v.p-u.p).slice(0,3);   // hasta 3 por partido
+    const ps=it.picks.filter(pk=>{ const c=confOf(pk.p); return c&&(!hiOnly||c==='alta'); }).sort((u,v)=>v.p-u.p);
     if(!ps.length) continue; ps.forEach(pk=>confOf(pk.p)==='alta'?nHi++:nMid++); groups.push({it,ps,lt}); }
   groups.sort((u,v)=>v.ps[0].p-u.ps[0].p);
   const hidTxt=hidden?`<p class="small muted">${hidden} partido${hidden>1?'s':''} oculto${hidden>1?'s':''} por ser de ligas ${mode==='rel'?'que aún no están probadas':'donde el robot viene acertando menos de lo que promete'}. Elige "Todo" para verlos.</p>`:'';
   if(!groups.length){ box.innerHTML=`<p class="small muted">El robot revisó ${run.items.length} partidos y no encuentra jugadas con confianza ${hiOnly?'alta':'alta o media'}${mode==='rel'?' en ligas confiables':''}. Prefiere no recomendar antes que arriesgar.</p>`+hidTxt; return; }
-  box.innerHTML=`<div class="rsum"><span class="pill">${groups.length} partido${groups.length>1?'s':''}</span>${nHi?`<span class="pill good">${nHi} confianza alta</span>`:''}${nMid?`<span class="pill acc">${nMid} confianza media</span>`:''}</div>
+  keepOpen(box,OPEN.recs);
+  box.innerHTML=`<div class="rsum"><span class="pill">${groups.length} partido${groups.length>1?'s':''}</span>${nHi?`<span class="pill good">${nHi} confianza alta</span>`:''}${nMid?`<span class="pill acc">${nMid} confianza media</span>`:''}<button type="button" class="mini" id="recsAll">${groups.every(g=>OPEN.recs.has(g.it.id))?'Cerrar todas':'Abrir todas'}</button></div>
     <div class="legend"><span><i style="background:var(--good)"></i>Alta: 70% o más</span><span><i style="background:var(--accent)"></i>Media: 60% a 69%</span><span>Cuota justa: lo mínimo que debería pagar tu casa</span></div>
-    ${hidTxt}<div class="recs">${groups.map(({it,ps,lt})=>{ const hn=esc(it.hn), an=esc(it.an);
-      const lg=!lt||lt.tag==='nueva'?`<span class="pill">Liga nueva para el robot${lt?` · ${lt.n} jugadas`:''}</span>`:lt.tag==='confiable'?`<span class="pill good">Liga confiable · acierta ${pc(lt.rate)} (${lt.n})</span>`:lt.tag==='observacion'?`<span class="pill bad">Liga en observación · ${pc(lt.rate)} (${lt.n})</span>`:`<span class="pill">Liga normal · ${pc(lt.rate)} (${lt.n})</span>`;
-      return `<div class="rgroup"><div class="rgh"><div><div class="t">${hn} <span class="muted">vs</span> ${an}</div><small>${hhmmL(it.t)} · ${esc(it.lname)}${it.est?' · liga sin estadísticas: datos estimados':''}</small><div style="margin-top:4px">${lg}</div></div><button type="button" class="mini" data-aid="${esc(it.id)}">Ver análisis</button></div>
-        ${ps.map(pk=>{ const c=confOf(pk.p), t=tr[pk.st], q=pickParts(pk,hn,an);
-          return `<div class="rpick ${c==='alta'?'hi':''}"><i class="dot" aria-hidden="true"></i><div class="w">${q.main}<small>${q.sub} · confianza ${c}${t&&t.n>=5?` · en este mercado acierta ${t.ok} de ${t.n}`:''}</small></div><div class="pp num">${pc(pk.p)}<small>cuota justa ${fair(pk.p)}</small></div></div>`; }).join('')}</div>`; }).join('')}</div>
-    <p class="small muted">La confianza ya incluye lo que el robot aprendió de sus aciertos en cada mercado. Apuesta solo si tu casa paga más que la cuota justa.</p>`; }
+    ${hidTxt}<div class="recs">${groups.map(({it,ps,lt})=>{ const hn=esc(it.hn), an=esc(it.an), best=ps[0].p, hi=ps.filter(pk=>pk.p>=CONF_HI).length;
+      const lg=!lt||lt.tag==='nueva'?`<span class="pill">Liga nueva</span>`:lt.tag==='confiable'?`<span class="pill good">Liga confiable · ${pc(lt.rate)}</span>`:lt.tag==='observacion'?`<span class="pill bad">Liga en observación · ${pc(lt.rate)}</span>`:`<span class="pill">Liga · ${pc(lt.rate)}</span>`;
+      return `<details class="acc rgc" data-k="${esc(it.id)}"${OPEN.recs.has(it.id)?' open':''}><summary>
+          <div class="sm"><div class="t">${it.hl!==undefined?logoImg(it.hl):''}${hn} <span class="muted">vs</span> ${it.al!==undefined?logoImg(it.al):''}${an}</div>
+            <small>${hhmmL(it.t)} · ${esc(it.lname)}${it.est?' · datos estimados':''}</small>
+            <div class="chips"><span class="pill cnt">${ps.length} jugada${ps.length>1?'s':''}</span>${hi?`<span class="pill good">${hi} alta${hi>1?'s':''}</span>`:''}${lg}</div></div>
+          <div class="side"><span class="best num ${best>=CONF_HI?'hi':''}">${pc(best)}<small>mejor</small></span><i class="chev" aria-hidden="true"></i></div></summary>
+        <div class="accb">${ps.map(pk=>{ const c=confOf(pk.p), t=tr[pk.st], q=pickParts(pk,hn,an);
+          return `<div class="rpick ${c==='alta'?'hi':''}"><i class="dot" aria-hidden="true"></i><div class="w">${q.main}<small>${q.sub} · confianza ${c}${t&&t.n>=5?` · en este mercado acierta ${pc(t.ok/t.n)}`:''}</small></div><div class="pp num">${pc(pk.p)}<small>cuota justa ${fair(pk.p)}</small></div></div>`; }).join('')}
+          <button type="button" class="mini wide" data-aid="${esc(it.id)}">Ver análisis completo</button></div></details>`; }).join('')}</div>
+    <p class="small muted">La confianza ya incluye lo que el robot aprendió de sus aciertos en cada mercado. Apuesta solo si tu casa paga más que la cuota justa.</p>`;
+  $('recsAll').onclick=()=>{ const all=groups.every(g=>OPEN.recs.has(g.it.id)); groups.forEach(g=>all?OPEN.recs.delete(g.it.id):OPEN.recs.add(g.it.id)); renderRecs(); };
+}
 function kpiHtml(){ const lr=lineRecord(state.history), tot=Object.values(lr).reduce((a,v)=>({n:a.n+v.n,ok:a.ok+v.ok}),{n:0,ok:0});
   const n=state.history.filter(x=>x.actual).length, pend=state.history.filter(x=>!x.actual).length, lvl=n>=50?'Experto':n>=20?'Analista':n>=5?'Aprendiz':'Novato';
   return {n,pend,lvl,tot,html:`<div class="kpi acc"><b>${lvl}</b><span>nivel del robot</span></div><div class="kpi"><b>${n}</b><span>partidos aprendidos</span></div>
