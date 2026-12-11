@@ -25,17 +25,20 @@ const viaCurl=r=>execFile('curl',['--silent','--show-error','--compressed','--ma
   await step('no duplica el pronóstico ya guardado',async()=>{ await pg.click('#subNav [data-go="robot"]'); if(!(await pg.isDisabled('#btnSave'))) throw new Error('el botón Guardar sigue activo'); });
   await step('Historial',async()=>{ await pg.click('[data-nav="historial"]'); if(!(await pg.$$('#history .hx')).length) throw new Error('vacío'); });
   await step('Robot',async()=>{ await pg.click('[data-nav="robot"]'); await pg.click('#subNav [data-go="rvm"]'); });
-  await step('registro automático de resultados (partido ya jugado)',async()=>{ const r=await pg.evaluate(async()=>{ const ev=(await dayMatches('2026-11-08','esp.1')).find(x=>x.id==='401882816');
-      const m=await buildInputs(ev); saveAutoPrediction(m,robotCompute(m)); await autoSettle(); const x=state.history.find(z=>z.inputs.ev&&z.inputs.ev.id==='401882816'); return x&&x.actual; });
-    if(!r||r.h!==1||r.a!==2) throw new Error(JSON.stringify(r)); });
+  // Partido terminado reciente (el robot revisa resultados de los últimos 30 días)
+  const fin=await pg.evaluate(async()=>{ for(let k=1;k<=6;k++){ for(const lg of ['eng.1','esp.1','ita.1','ger.1','fra.1','bra.1','eng.2']){ try{ const L=await dayMatches(shiftDay(-k),lg); const e=L.find(x=>x.done&&!x.et); if(e) return {id:e.id,lg:e.lg,t:e.t,h:e.home.name,a:e.away.name,sh:e.home.score,sa:e.away.score}; }catch(_){} } } return null; });
+  await step('registro automático de resultados (partido ya jugado)',async()=>{ if(!fin) throw new Error('no encontré un partido terminado reciente');
+    const r=await pg.evaluate(async f=>{ const ev=(await dayMatches(localDate(new Date(f.t)),f.lg)).find(x=>x.id===f.id);
+      const m=await buildInputs(ev); saveAutoPrediction(m,robotCompute(m)); while(settling) await new Promise(z=>setTimeout(z,200)); await autoSettle(); const x=state.history.find(z=>z.inputs.ev&&z.inputs.ev.id===f.id); return x&&x.actual; },fin);
+    if(!r||r.h!==fin.sh||r.a!==fin.sa) throw new Error(JSON.stringify(r)+' esperado '+fin.sh+'-'+fin.sa); });
   await step('pronósticos antiguos sin vínculo: se buscan en ESPN y se registran solos; solo avisa lo que ESPN no tiene',async()=>{
-    const r=await pg.evaluate(async()=>{ const base=state.history.find(z=>z.inputs.ev&&z.inputs.ev.id==='401882816');
-      const mk=(id,h,a,ko)=>{ const inp=JSON.parse(JSON.stringify(base.inputs)); delete inp.ev; inp.home.name=h; inp.away.name=a; inp.kickoff=ko; return {id,ts:Date.now(),date:ko.slice(0,10),inputs:inp,picks:base.picks,actual:null}; };
-      const ko=localIso(Date.parse('2026-11-08T20:00Z'));
-      state.history.unshift(mk('viejo1','ATLÉTICO DE MADRID','BARCELONA',ko), mk('inventado','Equipo Inventado','Otro Inventado',ko));
-      await autoSettle(); const v=state.history.find(z=>z.id==='viejo1'), w=state.history.find(z=>z.id==='inventado');
-      return {viejo:v.actual, vEv:!!v.inputs.ev, inv:!!w.noEspn, bar:document.getElementById('dueBar').hidden?'':document.getElementById('dueBar').textContent, n:state.history.filter(needsManual).length}; });
-    if(!r.viejo||r.viejo.h!==1||r.viejo.a!==2) throw new Error('el antiguo no se registró: '+JSON.stringify(r));
+    const r=await pg.evaluate(async f=>{ const base=state.history.find(z=>z.inputs.ev&&z.inputs.ev.id===f.id);
+      const mk=(id,h,a,ko)=>{ const inp=JSON.parse(JSON.stringify(base.inputs)); delete inp.ev; delete inp.home.eid; delete inp.away.eid; inp.home.name=h; inp.away.name=a; inp.kickoff=ko; return {id,ts:Date.now(),date:ko.slice(0,10),inputs:inp,picks:base.picks,actual:null}; };
+      const ko=localIso(Date.parse(f.t));
+      state.history.unshift(mk('viejo1',f.h.toUpperCase(),f.a.toUpperCase(),ko), mk('inventado','Equipo Inventado','Otro Inventado',ko));
+      while(settling) await new Promise(z=>setTimeout(z,200)); await autoSettle(); const v=state.history.find(z=>z.id==='viejo1'), w=state.history.find(z=>z.id==='inventado');
+      return {viejo:v.actual, inv:!!w.noEspn, bar:document.getElementById('dueBar').hidden?'':document.getElementById('dueBar').textContent, n:state.history.filter(needsManual).length}; },fin);
+    if(!r.viejo||r.viejo.h!==fin.sh||r.viejo.a!==fin.sa) throw new Error('el antiguo no se registró: '+JSON.stringify(r));
     if(!r.inv||r.n!==1||!/no está en ESPN/.test(r.bar)) throw new Error('aviso incorrecto: '+JSON.stringify(r)); });
   await pg.screenshot({path:path.join(__dirname,'.cache','e2e.png')});
   console.log(errs.length?'Errores: '+errs.join(' | '):'Sin errores en la página'); await b.close(); process.exit(errs.length?1:0); })();

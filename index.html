@@ -627,7 +627,7 @@ const LEAGUES=[['chi.1','Chile · Primera División'],['arg.1','Argentina · Lig
  ['eng.league_cup','Inglaterra · Copa de la Liga'],['ita.coppa_italia','Italia · Copa Italia'],['ger.dfb_pokal','Alemania · Copa de Alemania'],
  ['fifa.cwc','Mundial de Clubes'],['conmebol.recopa','Recopa Sudamericana'],['concacaf.champions','Concachampions']];
 const LNAME=Object.fromEntries(LEAGUES);
-const APP_VERSION='v34 · 2026-12-07';
+const APP_VERSION='v35 · 2026-12-11';
 const TRAIN_MAX=500;        // partidos recientes que usa el ajuste de ponderaciones
 const MU = 1.35;            // goles promedio por equipo y partido (referencia)
 const RHO = -0.10;          // corrección Dixon-Coles para marcadores bajos
@@ -1133,7 +1133,7 @@ function record(history){
   return {n, rAcc:n?rOk/n:0, bAcc:n?bOk/n:0, rBrier:n?rB/n:0, bBrier:n?bB/n:0, rLog:n?rL/n:0, bLog:n?bL/n:0, ou:n?ou/n:0, btts:n?bt/n:0};
 }
 /*END*/
-const HIST_MAX=1800;
+const HIST_MAX=2800;   // ~3 a 4 meses de partidos; en Telegram caben ~3 por espacio (1024 espacios)
 const localDate=d=>{ const z=d||new Date(); return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0'); };
 // Partidos analizados en el día: se conservan 48 horas
 const freshToday=l=>(Array.isArray(l)?l:[]).filter(d=>d&&d.id&&d.inputs&&d.inputs.home&&d.inputs.away&&Date.now()-(d.ts||0)<48*3600*1000).slice(0,40);
@@ -1281,9 +1281,22 @@ function setSync(t,cls){ const p=$('syncPill'); p.textContent=t; p.className='pi
 const zEnc=raw=>{ try{ return window.LZString?'z:'+LZString.compressToBase64(raw):raw; }catch(e){ return raw; } };
 const zDec=v=>{ if(v&&v.slice(0,2)==='z:'){ if(!window.LZString) throw new Error('sin descompresor'); const r=LZString.decompressFromBase64(v.slice(2)); if(!r) throw new Error('dato dañado'); return r; } return v; };
 const encCache=new Map(), enc=raw=>{ let v=encCache.get(raw); if(v===undefined){ v=zEnc(raw); if(encCache.size>4000) encCache.clear(); encCache.set(raw,v); } return v; };
+/* Copia en el celular: los partidos se agrupan por semana y cada semana se comprime una sola vez (solo se recomprime la semana que cambia) */
+const weekCache=new Map();
+function localPack(){ const W=new Map();
+  for(const x of state.history){ const w=Math.floor((x.ts||0)/(7*864e5)); if(!W.has(w)) W.set(w,[]); W.get(w).push(x); }
+  const parts=[...W.keys()].sort((a,b)=>a-b).map(w=>{ const raw=JSON.stringify(W.get(w)); let z=weekCache.get(raw); if(z===undefined){ z=zEnc(raw); weekCache.set(raw,z); } return z; });
+  if(weekCache.size>parts.length*3){ const keep=new Set(parts); for(const [r,z] of weekCache) if(!keep.has(z)) weekCache.delete(r); }
+  return 'zw:'+JSON.stringify({v:1,parts,today:state.today||[],updatedAt:state.updatedAt}); }
+function localUnpack(raw){
+  if(raw.slice(0,3)!=='zw:') return JSON.parse(zDec(raw));   // formatos anteriores
+  const o=JSON.parse(raw.slice(3)), hist=[];
+  for(const z of o.parts){ const r=zDec(z); weekCache.set(r,z); hist.push(...JSON.parse(r)); }
+  hist.sort((p,q)=>(q.ts||0)-(p.ts||0)); return {v:1,history:hist,today:o.today,updatedAt:o.updatedAt}; }
 function persist(){
   state.updatedAt=Date.now();
-  let local=false; try{ localStorage.setItem(LS,JSON.stringify({v:1,history:state.history,today:state.today||[],updatedAt:state.updatedAt})); local=true; }catch(e){}
+  // Copia en el celular comprimida (sin comprimir no cabría con miles de partidos); se escribe un instante después para no trabar la pantalla
+  let local=true; clearTimeout(persist.lt); persist.lt=setTimeout(()=>{ try{ localStorage.setItem(LS,localPack()); }catch(e){ try{ localStorage.removeItem(LS); }catch(_){} } },300);
   if(!CS){ setSync(inTg?'Actualiza Telegram para guardar en la nube':local?'Memoria en este dispositivo':'Memoria solo en esta sesión', local&&!inTg?'':'bad'); return; }
   if(!cloudReady) return;
   // Cada clave de Telegram admite 4096 caracteres: varios partidos comprimidos comparten una clave ("cubeta")
@@ -1311,7 +1324,7 @@ function persist(){
       for(const k of dels) cloud.set(k,''); setSync('No se pudo guardar en Telegram; se reintentará','bad'); });
 }
 async function loadMemory(){
-  try{ const s=sanitize(JSON.parse(localStorage.getItem(LS))); if(s) state=s; }catch(e){}
+  try{ const raw=localStorage.getItem(LS); const s=raw&&sanitize(localUnpack(raw)); if(s) state=s; }catch(e){}
   relearn(); renderRobot();
   if(!CS){ setSync(inTg?'Actualiza Telegram para guardar en la nube':'Abre desde Telegram para guardar en la nube'); return; }
   loadCloud(1);
@@ -1706,6 +1719,7 @@ function savePrediction(){
 
 /* ---------- Panel del robot ---------- */
 const PNAMES={wMG:['Peso de los goles que espera la casa (más/menos y 1X2)',x=>pc(x)],wXG:['Peso del xG frente a los goles reales',x=>pc(x)],homeAdv:['Ventaja de localía',x=>'×'+f2(x)],rankK:['Peso del ranking',f2],formK:['Peso de los puntos por partido',f2],goalScale:['Escala general de goles',x=>'×'+f2(x)],wMkt:['Peso de las cuotas de la casa',x=>pc(x)],sharp:['Seguridad de sus probabilidades',x=>'×'+f2(x)],wEmp:['Peso del historial de resultados',x=>pc(x)],wForm:['Peso de la forma reciente (últimos 5)',x=>pc(x)]};
+let teamQ='', teamOpen=false;
 function renderRobot(){
   const rec=record(state.history), n=rec.n, pend=state.history.filter(x=>!x.actual).length;
   const lvl=n>=50?'Experto':n>=20?'Analista':n>=5?'Aprendiz':'Novato';
@@ -1721,12 +1735,12 @@ function renderRobot(){
       return `<tr><td>${l}</td><td>${lr[k].n?lr[k].ok+' de '+lr[k].n:'<span class="muted">Sin datos</span>'}</td><td style="${ch?'color:var(--accent);font-weight:600':''}">${k==='goals'?'<span class="muted">Usa el modelo de goles</span>':is2?pc(1-c)+' de los goles en el 2T':isHt?pc(c)+' de los goles en el 1T':'×'+f2(c)}</td><td>${(()=>{ const t=cal.trust&&cal.trust[k]; if(!t||!t.n) return '<span class="muted">Sin datos</span>'; const d=Math.abs(t.f-1)>0.005; return `<span style="${d?'color:'+(t.f<1?'var(--bad)':'var(--good)')+';font-weight:600':''}">×${f2(t.f)}</span>`; })()}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">Confianza aprendida: si en un mercado el robot acierta menos de lo que promete, baja sus probabilidades ahí (×0.90 = 10% menos) y deja de recomendar jugadas dudosas; si acierta más, las sube un poco.</p>`;
   const lgs=Object.values(state.ctrust||{}).filter(c=>c.n).sort((x,y)=>y.n-x.n);
   if(lgs.length) h+=`<h3 style="margin-top:14px">Aciertos por liga</h3><div class="tablewrap"><table class="plain"><thead><tr><th>Liga</th><th>Jugadas</th><th>Acierto</th><th>Prometido</th><th>Estado</th></tr></thead><tbody>${
-    lgs.slice(0,40).map(c=>`<tr><td>${esc(c.name)}</td><td>${c.n}</td><td>${pc(c.rate)}</td><td class="muted">${pc(c.exp/c.n)}</td><td>${c.tag==='confiable'?'<span class="pill good">Confiable</span>':c.tag==='observacion'?'<span class="pill bad">En observación</span>':c.tag==='nueva'?'<span class="pill">Nueva</span>':'<span class="pill">Normal</span>'}</td></tr>`).join('')}</tbody></table></div>
+    lgs.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.n}</td><td>${pc(c.rate)}</td><td class="muted">${pc(c.exp/c.n)}</td><td>${c.tag==='confiable'?'<span class="pill good">Confiable</span>':c.tag==='observacion'?'<span class="pill bad">En observación</span>':c.tag==='nueva'?'<span class="pill">Nueva</span>':'<span class="pill">Normal</span>'}</td></tr>`).join('')}</tbody></table></div>
     <p class="small muted">Confiable: acierta lo que promete o más. En observación: acierta claramente menos (8% bajo lo prometido); sus partidos no aparecen en las recomendaciones salvo que elijas "Todo". Nueva: menos de ${LIGA_MIN} jugadas, todavía no se juzga.</p>`;
-  const teams=Object.values(state.prof||{}).sort((x,y)=>y.n-x.n).slice(0,40);
-  if(teams.length) h+=`<details class="sec" style="margin-top:10px"><summary><span>Equipos que conozco <small>${teams.length}</small></span></summary><div class="tablewrap"><table class="plain"><thead><tr><th>Equipos que conozco</th><th>Partidos</th><th>Ataque</th><th>Goles recibidos</th><th>1T: marca / recibe</th><th>Córners: genera / concede</th><th>Aciertos</th></tr></thead><tbody>${
-    teams.map(T=>`<tr><td>${esc(T.name)}</td><td>${T.n}</td><td>×${f2(T.att)}</td><td>×${f2(T.def)}</td><td>${pc(T.s1f)} / ${pc(T.s1a)}</td><td>×${f2(T.cf.corners)} / ×${f2(T.ca.corners)}</td><td>${T.rn?T.ok+' de '+T.rn:''}</td></tr>`).join('')}</tbody></table></div><p class="small muted">Ataque y goles recibidos comparan lo que hizo cada equipo con lo que proyectaba el modelo (×1.00 es igual a lo proyectado). Con pocos partidos el ajuste es pequeño a propósito.</p></details>`;
-  const comps=Object.values(state.comp||{}).sort((x,y)=>y.n-x.n).slice(0,30);
+  const teams=Object.values(state.prof||{}).sort((x,y)=>y.n-x.n||String(x.name).localeCompare(y.name));
+  if(teams.length) h+=`<details class="sec" style="margin-top:10px" id="teamSec"${teamOpen?' open':''}><summary><span>Equipos que conozco <small>${teams.length}</small></span></summary><div class="field" style="margin:4px 0 8px"><label for="teamQ">Buscar equipo</label><input type="text" id="teamQ" autocomplete="off" value="${esc(teamQ)}" placeholder="Ej.: Colo Colo"></div><div class="tablewrap" style="max-height:520px;overflow:auto"><table class="plain" id="teamTbl"><thead><tr><th>Equipos que conozco</th><th>Partidos</th><th>Ataque</th><th>Goles recibidos</th><th>1T: marca / recibe</th><th>Córners: genera / concede</th><th>Aciertos</th></tr></thead><tbody>${
+    teams.map(T=>`<tr data-q="${esc(plainKey(T.name))}"><td>${esc(T.name)}</td><td>${T.n}</td><td>×${f2(T.att)}</td><td>×${f2(T.def)}</td><td>${pc(T.s1f)} / ${pc(T.s1a)}</td><td>×${f2(T.cf.corners)} / ×${f2(T.ca.corners)}</td><td>${T.rn?T.ok+' de '+T.rn:''}</td></tr>`).join('')}</tbody></table></div><p class="small muted">Ataque y goles recibidos comparan lo que hizo cada equipo con lo que proyectaba el modelo (×1.00 es igual a lo proyectado). Con pocos partidos el ajuste es pequeño a propósito.</p></details>`;
+  const comps=Object.values(state.comp||{}).sort((x,y)=>y.n-x.n);
   if(comps.length) h+=`<details class="sec" style="margin-top:10px"><summary><span>Competiciones que conozco <small>${comps.length}</small></span></summary><div class="tablewrap"><table class="plain"><thead><tr><th>Competiciones que conozco</th><th>Partidos</th><th>Goles frente a lo proyectado</th><th>Aciertos</th></tr></thead><tbody>${
     comps.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.n}</td><td>×${f2(c.f)}</td><td>${c.rn?c.ok+' de '+c.rn:''}</td></tr>`).join('')}</tbody></table></div></details>`;
   h+=adv;
@@ -1735,6 +1749,8 @@ function renderRobot(){
   const used=state.history.length/HIST_MAX;
   if(used>=0.9) h+=`<div class="msg" style="margin-top:12px">La memoria está al ${Math.round(used*100)}%: quedan ${HIST_MAX-state.history.length} espacios de ${HIST_MAX}. Al llenarse se borran los partidos más antiguos. Genera un informe y envíalo antes de que eso pase.</div>`;
   $('robotStats').innerHTML=h;
+  if($('teamQ')){ const f=()=>{ teamQ=$('teamQ').value; const q=plainKey(teamQ); document.querySelectorAll('#teamTbl tbody tr').forEach(r=>r.hidden=!!q&&r.dataset.q.indexOf(q)<0); };
+    $('teamQ').addEventListener('input',f); $('teamSec').addEventListener('toggle',e=>teamOpen=e.target.open); f(); }
   updateDue();
   renderRvm();
   renderToday();
@@ -1991,7 +2007,8 @@ function buildReport(){
   add('Acierto por tipo de jugada:');
   const fam=legStats(H); for(const k in fam){ const f=fam[k]; add(`  ${k}: n=${f.n}, acertadas ${f.w} (${P(f.w,f.n)}), prob media robot ${P(f.pr/f.n,1)}`); }
   add('\n## 7. Equipos con 2 o más partidos (ataque, goles recibidos, reparto 1T, aciertos)');
-  Object.values(state.prof||{}).filter(T=>T.n>=2).sort((u,v)=>v.n-u.n).slice(0,80).forEach(T=>add(`  ${T.name}: n=${T.n} · x${r2(T.att)} · x${r2(T.def)} · 1T marca ${P(T.s1f,1)} recibe ${P(T.s1a,1)} · córners x${r2(T.cf.corners)}/x${r2(T.ca.corners)} · remates x${r2(T.cf.shots)}/x${r2(T.ca.shots)} · tarjetas x${r2(T.cf.cards)}/x${r2(T.ca.cards)} · ${T.ok}/${T.rn}`));
+  add(`  Total de equipos que conoce: ${Object.keys(state.prof||{}).length} · con 2 o más partidos: ${Object.values(state.prof||{}).filter(T=>T.n>=2).length}`);
+  Object.values(state.prof||{}).filter(T=>T.n>=2).sort((u,v)=>v.n-u.n).forEach(T=>add(`  ${T.name}: n=${T.n} · x${r2(T.att)} · x${r2(T.def)} · 1T marca ${P(T.s1f,1)} recibe ${P(T.s1a,1)} · córners x${r2(T.cf.corners)}/x${r2(T.ca.corners)} · remates x${r2(T.cf.shots)}/x${r2(T.ca.shots)} · tarjetas x${r2(T.cf.cards)}/x${r2(T.ca.cards)} · ${T.ok}/${T.rn}`));
   add('\n## 8b. Aciertos de jugadas por liga (acierto · prometido · estado)');
   Object.values(state.ctrust||{}).filter(c=>c.n).sort((u,v)=>v.n-u.n).forEach(c=>add(`  ${c.name}: ${c.ok}/${c.n} (${P(c.ok,c.n)}) · prometido ${P(c.exp,c.n)} · ${c.tag}`));
   add('\n## 8. Competiciones (factor de goles, aciertos)');

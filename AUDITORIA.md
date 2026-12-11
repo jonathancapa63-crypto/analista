@@ -71,3 +71,10 @@ node tests/build-dataset.js   # descarga y arma el conjunto de partidos (queda e
 node tests/backtest.js        # precisión y calibración, aprendiendo como en la app
 node tests/e2e.js             # prueba de punta a punta en el navegador (12 pasos)
 ```
+
+## Auditoría v35 (diciembre 2026, con 703 partidos del usuario)
+- **"Equipos que conozco" mostraba solo 40:** era un tope de pantalla, no de memoria. Lo mismo pasaba con las competiciones (30), las ligas (40) y el informe (80). Ahora se muestran todos, con un buscador de equipos, y el informe indica el total.
+- **Capacidad de memoria:** a unos 25 pronósticos por día, la memoria de 1.800 se habría llenado en unas 6 semanas y el robot habría empezado a borrar lo aprendido de los equipos. Se subió a **2.800**, el máximo que cabe en la nube de Telegram (unos 3 partidos por espacio, 1.024 espacios).
+- **Copia en el celular:** antes se guardaba sin comprimir y no habría cabido con miles de partidos. Ahora se comprime por semanas: 3.500 partidos ocupan 1,9 MB y cada guardado tarda unos 45 ms, porque solo se recomprime la semana que cambió.
+- **Prueba de navegador:** usaba un partido de hace más de 30 días, la ventana en que el robot revisa resultados. Ahora busca sola un partido terminado reciente.
+- **Precisión con los datos del usuario:** 75% de acierto en las jugadas recomendadas (3.976 de 5.312), con la confianza calibrada (promete 76%+ y acierta 79%; promete 68–76% y acierta 74%).
