@@ -75,6 +75,11 @@ t('ligas: confiable / en observación / nueva según aciertos frente a lo promet
   const C=H.compTrust([...mk('España · LaLiga',20,25),...mk('Bolivia · Primera',14,25),...mk('Chile · Primera División',5,5)]);
   assert.strictEqual(C[H.compKey('LaLiga')].tag,'confiable'); assert.strictEqual(C[H.compKey('Bolivia · Primera')].tag,'observacion'); assert.strictEqual(C[H.compKey('Chile · Primera División')].tag,'nueva'); });
 
+t('memoria de local y visita: se separa del valor general solo con varios partidos',()=>{
+  const mk=(h,a,i)=>({id:'x'+i,ts:Date.now(),inputs:{neutral:false,split:false,comp:'España · LaLiga',ev:{id:'e'+i},home:{name:'Casa',eid:String(h),n:10,wins:5,unbeaten:7,gf:1.3,ga:1,xg:1.3,xga:1,over25:5,btts:5,shots:12,sot:4,corners:5,cards:2},away:{name:'Visita',eid:String(a),n:10,wins:3,unbeaten:6,gf:1,ga:1.3,xg:1,xga:1.3,over25:5,btts:5,shots:10,sot:3,corners:4,cards:2}},actual:{h:4,a:0}});
+  const st={history:Array.from({length:12},(_,i)=>mk(1,2,i))}; H.learnAll(st); const T=st.prof.e1;
+  assert.ok(T.v.h.n===12&&T.v.a.n===0,'cuenta partidos en casa'); assert.ok(T.v.h.att>=T.att-1e-9,'goleador en casa'); assert.strictEqual(T.v.a.att,T.att,'sin partidos fuera usa el valor general'); });
+
 // --- Aprendizaje ---
 t('confianza aprendida dentro de sus límites y casi neutra con pocos datos',()=>{ const T=H.trustCal([{ts:Date.now(),actual:{h:0,a:0},picks:[{st:'goals',s:'total',l:2.5,o:1,p:0.8}]}]); assert.ok(T.goals.f<1&&T.goals.f>0.94,'f='+T.goals.f); });
 

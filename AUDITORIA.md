@@ -93,3 +93,16 @@ Se midieron sesgos nuevos: más vs. menos, local vs. visitante, empates, memoria
   - nueva comparación del robot contra la casa con cuotas, y de empates pronosticados contra reales;
   - los equipos con el mismo nombre se distinguen por su competición, por ejemplo Liverpool (Inglaterra) y Liverpool (Uruguay · Primera).
 - **Resultado en los 735 partidos más recientes:** jugadas recomendadas de 75,5% a **76,1%**. Mejoran las líneas de tiros a puerta (0,6521 → 0,6472), córners (0,6641 → 0,6566) y tarjetas (0,6114 → 0,6029).
+
+## v37: memoria de local y visita por equipo
+Cada equipo guarda además cómo rinde **en casa** y **fuera**: goles a favor y en contra, remates y tiros a puerta, siempre frente a lo proyectado. Esta memoria parte de su valor general y solo se separa de él cuando el equipo junta suficientes partidos en esa condición.
+
+**Freno elegido:** se probaron frenos de 6, 12, 25, 40 y 80 goles en dos ventanas (1.335 y 735 partidos).
+- Con freno débil empeora: las jugadas recomendadas bajan de 76,1% a 75,4%.
+- Con freno 40, y sin aplicarla a córners ni tarjetas (donde empeoraba), mejora un poco en las dos ventanas:
+  - goles 0,5918 → 0,5917 y 0,5960 → 0,5958;
+  - remates 0,6855 → 0,6842 y 0,6864 → 0,6848;
+  - tiros a puerta 0,6494 → 0,6487 y 0,6472 → 0,6468;
+  - jugadas recomendadas 75,9% → 76,0% y 76,1% → 76,2%.
+
+**Dónde verlo:** en Robot → Equipos que conozco, y en la sección 7 del informe ("casa x/x (partidos) · fuera x/x (partidos)").

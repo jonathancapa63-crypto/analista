@@ -627,7 +627,7 @@ const LEAGUES=[['chi.1','Chile · Primera División'],['arg.1','Argentina · Lig
  ['eng.league_cup','Inglaterra · Copa de la Liga'],['ita.coppa_italia','Italia · Copa Italia'],['ger.dfb_pokal','Alemania · Copa de Alemania'],
  ['fifa.cwc','Mundial de Clubes'],['conmebol.recopa','Recopa Sudamericana'],['concacaf.champions','Concachampions']];
 const LNAME=Object.fromEntries(LEAGUES);
-const APP_VERSION='v36 · 2026-12-20';
+const APP_VERSION='v37 · 2026-12-20';
 const TRAIN_MAX=500;        // partidos recientes que usa el ajuste de ponderaciones
 const MU = 1.35;            // goles promedio por equipo y partido (referencia)
 const RHO = -0.10;          // corrección Dixon-Coles para marcadores bajos
@@ -1093,20 +1093,27 @@ function buildAlias(history){ const A={};
 const STATK={shots:40,sot:14,corners:16,cards:7};   // freno: equivale a unos 3 partidos promedio de cada estadística
 // Tarjetas: sin memoria por equipo. Medido con 1.635 partidos: dependen del árbitro y del partido, y la memoria por equipo empeoraba su predicción
 const NO_TEAM_MEM={cards:true};
+// Memoria de local y visita por equipo, sobre la memoria general (freno: VK_G goles esperados; VK_S veces el freno de cada estadística).
+// Medido con 1.635 partidos en dos ventanas: mejora goles, remates y tiros a puerta solo con un freno fuerte; en córners y tarjetas empeoraba.
+const VENUE_MEM=true, VK_G=40, VK_S=10, NO_VENUE_MEM={corners:true,cards:true};
 function teamProfiles(history, gShare, th, comp, cal){
   const P={}, g=t=>{ const k=profKey(t), z=P[k];
     if(z){ if(!t.eid&&z.espnName){ z.name=t.name; z.espnName=false; } return z; }   // se prefiere el nombre que escribiste tú
-    return (P[k]={name:t.name,espnName:!!t.eid,n:0,gf:0,lf:0,ga:0,la:0,f1:0,ft:0,a1:0,at:0,ok:0,rn:0,sf:{},sa:{}}); };
+    return (P[k]={name:t.name,espnName:!!t.eid,n:0,gf:0,lf:0,ga:0,la:0,f1:0,ft:0,a1:0,at:0,ok:0,rn:0,sf:{},sa:{},v:{h:{n:0,gf:0,lf:0,ga:0,la:0,sf:{},sa:{}},a:{n:0,gf:0,lf:0,ga:0,la:0,sf:{},sa:{}}}}); };
   const bump=(o,st,act,pred,w)=>{ const z=o[st]||(o[st]={a:0,p:0}); z.a+=w*act; z.p+=w*pred; };
   for(const x of history){ if(!x.actual) continue; const p=lambdas(x.inputs,th||THETA0), H=g(x.inputs.home), A=g(x.inputs.away), a=x.actual, w=wAge(x);
     const c=comp&&x.inputs.comp?comp[compKey(x.inputs.comp)]:null; if(c){ p.lh*=c.f; p.la*=c.f; }
     if(x.inputs.comp){ H.comp=H.comp||x.inputs.comp; A.comp=A.comp||x.inputs.comp; }
     H.n++; A.n++; H.gf+=w*a.h; H.lf+=w*p.lh; H.ga+=w*a.a; H.la+=w*p.la; A.gf+=w*a.a; A.lf+=w*p.la; A.ga+=w*a.h; A.la+=w*p.lh;
+    // lo mismo separado por localía: cómo rinde el equipo jugando en casa y jugando fuera (cancha neutral no cuenta)
+    const vh=x.inputs.neutral?null:H.v.h, va=x.inputs.neutral?null:A.v.a;
+    if(vh){ vh.n++; vh.gf+=w*a.h; vh.lf+=w*p.lh; vh.ga+=w*a.a; vh.la+=w*p.la; va.n++; va.gf+=w*a.a; va.lf+=w*p.la; va.ga+=w*a.h; va.la+=w*p.lh; }
     // goles propios y recibidos en el primer tiempo
     if(a.ht){ H.f1+=w*a.ht[0]; H.ft+=w*a.h; H.a1+=w*a.ht[1]; H.at+=w*a.a; A.f1+=w*a.ht[1]; A.ft+=w*a.a; A.a1+=w*a.ht[0]; A.at+=w*a.h; }
     // remates, tiros a puerta, córners y tarjetas: lo que genera y lo que concede frente a lo proyectado
     for(const st in STATK){ const v=a[st]; if(!v) continue; const mu=statMeans(x.inputs,p,st,cal);
-      bump(H.sf,st,v[0],mu.home,w); bump(H.sa,st,v[1],mu.away,w); bump(A.sf,st,v[1],mu.away,w); bump(A.sa,st,v[0],mu.home,w); }
+      bump(H.sf,st,v[0],mu.home,w); bump(H.sa,st,v[1],mu.away,w); bump(A.sf,st,v[1],mu.away,w); bump(A.sa,st,v[0],mu.home,w);
+      if(vh){ bump(vh.sf,st,v[0],mu.home,w); bump(vh.sa,st,v[1],mu.away,w); bump(va.sf,st,v[1],mu.away,w); bump(va.sa,st,v[0],mu.home,w); } }
     if(x.robot){ const ok=pick3(x.robot)===(a.h>a.a?'1':a.h===a.a?'X':'2'); for(const T of [H,A]){ T.rn++; if(ok) T.ok++; } } }
   // Dos equipos distintos con el mismo nombre (Liverpool de Inglaterra y de Uruguay): se distinguen por su competición
   const cnt={}; for(const k in P){ const n=plainKey(P[k].name); cnt[n]=(cnt[n]||0)+1; }
@@ -1117,7 +1124,13 @@ function teamProfiles(history, gShare, th, comp, cal){
     T.s1f=clamp((gs*6+T.f1)/(6+T.ft),0.25,0.65); T.s1a=clamp((gs*6+T.a1)/(6+T.at),0.25,0.65);
     T.cf={}; T.ca={};
     for(const st in STATK){ const f=NO_TEAM_MEM[st]?null:T.sf[st], c=NO_TEAM_MEM[st]?null:T.sa[st], K=STATK[st];
-      T.cf[st]=f?clamp((K+f.a)/(K+f.p),0.8,1.25):1; T.ca[st]=c?clamp((K+c.a)/(K+c.p),0.8,1.25):1; } }
+      T.cf[st]=f?clamp((K+f.a)/(K+f.p),0.8,1.25):1; T.ca[st]=c?clamp((K+c.a)/(K+c.p),0.8,1.25):1; }
+    // Memoria de local y de visita: parte del valor general del equipo y solo se separa con suficientes partidos en esa condición
+    for(const side of ['h','a']){ const V=T.v[side];
+      V.att=VENUE_MEM?clamp((VK_G*T.att+V.gf)/(VK_G+V.lf),0.8,1.25):T.att; V.def=VENUE_MEM?clamp((VK_G*T.def+V.ga)/(VK_G+V.la),0.8,1.25):T.def;
+      V.cf={}; V.ca={};
+      for(const st in STATK){ const f=V.sf[st], c=V.sa[st], K=STATK[st]*VK_S;
+        V.cf[st]=VENUE_MEM&&f&&!NO_VENUE_MEM[st]?clamp((K*T.cf[st]+f.a)/(K+f.p),0.75,1.3):T.cf[st]; V.ca[st]=VENUE_MEM&&c&&!NO_VENUE_MEM[st]?clamp((K*T.ca[st]+c.a)/(K+c.p),0.75,1.3):T.ca[st]; } } }
   return P;
 }
 const PICKNAMES={goals:'Goles',shots:'Remates',sot:'Tiros a puerta',corners:'Córners',cards:'Tarjetas',htg:'Goles 1er tiempo',h2g:'Goles 2º tiempo',htr:'Resultado 1er tiempo'};
@@ -1487,13 +1500,15 @@ function robotOpinion(m,b,r){
 function robotCompute(m){
   const share=(state.cal&&state.cal.ht)||0.45, base=predict(m,THETA0,share);
   const P=state.prof||{}, pH=P[profKey(m.home)], pA=P[profKey(m.away)];
-  const adj={h:Math.sqrt((pH?pH.att:1)*(pA?pA.def:1)), a:Math.sqrt((pA?pA.att:1)*(pH?pH.def:1))};
+  // el local usa su memoria jugando en casa y el visitante la de jugando fuera (en cancha neutral, la general)
+  const vH=pH?(m.neutral||!pH.v?pH:pH.v.h):null, vA=pA?(m.neutral||!pA.v?pA:pA.v.a):null;
+  const adj={h:Math.sqrt((vH?vH.att:1)*(vA?vA.def:1)), a:Math.sqrt((vA?vA.att:1)*(vH?vH.def:1))};
   const pC=(state.comp||{})[compKey(m.comp||'')]; if(pC){ adj.h*=pC.f; adj.a*=pC.f; }
   // Reparto por tiempos de cada equipo: lo que marca en el 1T y lo que el rival recibe en el 1T
   const sh={h:((pH?pH.s1f:share)+(pA?pA.s1a:share))/2, a:((pA?pA.s1f:share)+(pH?pH.s1a:share))/2};
   const r=robotView(m,state.theta,sh,adj);
   const mcal=Object.assign({},state.cal,{team:{}});
-  for(const st in STATK) mcal.team[st]={h:Math.sqrt((pH?pH.cf[st]:1)*(pA?pA.ca[st]:1)), a:Math.sqrt((pA?pA.cf[st]:1)*(pH?pH.ca[st]:1))};
+  for(const st in STATK) mcal.team[st]={h:Math.sqrt((vH?vH.cf[st]:1)*(vA?vA.ca[st]:1)), a:Math.sqrt((vA?vA.cf[st]:1)*(vH?vH.ca[st]:1))};
   const picks=robotPicks(m,r,mcal);
   return {base,r,picks,pH,pA,pC,mcal};
 }
@@ -1754,8 +1769,8 @@ function renderRobot(){
     lgs.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.n}</td><td>${pc(c.rate)}</td><td class="muted">${pc(c.exp/c.n)}</td><td>${c.tag==='confiable'?'<span class="pill good">Confiable</span>':c.tag==='observacion'?'<span class="pill bad">En observación</span>':c.tag==='nueva'?'<span class="pill">Nueva</span>':'<span class="pill">Normal</span>'}</td></tr>`).join('')}</tbody></table></div>
     <p class="small muted">Confiable: acierta lo que promete o más. En observación: acierta claramente menos (8% bajo lo prometido); sus partidos no aparecen en las recomendaciones salvo que elijas "Todo". Nueva: menos de ${LIGA_MIN} jugadas, todavía no se juzga.</p>`;
   const teams=Object.values(state.prof||{}).sort((x,y)=>y.n-x.n||String(x.name).localeCompare(y.name));
-  if(teams.length) h+=`<details class="sec" style="margin-top:10px" id="teamSec"${teamOpen?' open':''}><summary><span>Equipos que conozco <small>${teams.length}</small></span></summary><div class="field" style="margin:4px 0 8px"><label for="teamQ">Buscar equipo</label><input type="text" id="teamQ" autocomplete="off" value="${esc(teamQ)}" placeholder="Ej.: Colo Colo"></div><div class="tablewrap" style="max-height:520px;overflow:auto"><table class="plain" id="teamTbl"><thead><tr><th>Equipos que conozco</th><th>Partidos</th><th>Ataque</th><th>Goles recibidos</th><th>1T: marca / recibe</th><th>Córners: genera / concede</th><th>Aciertos</th></tr></thead><tbody>${
-    teams.map(T=>`<tr data-q="${esc(plainKey(T.label||T.name))}"><td>${esc(T.label||T.name)}</td><td>${T.n}</td><td>×${f2(T.att)}</td><td>×${f2(T.def)}</td><td>${pc(T.s1f)} / ${pc(T.s1a)}</td><td>×${f2(T.cf.corners)} / ×${f2(T.ca.corners)}</td><td>${T.rn?T.ok+' de '+T.rn:''}</td></tr>`).join('')}</tbody></table></div><p class="small muted">Ataque y goles recibidos comparan lo que hizo cada equipo con lo que proyectaba el modelo (×1.00 es igual a lo proyectado). Con pocos partidos el ajuste es pequeño a propósito.</p></details>`;
+  if(teams.length) h+=`<details class="sec" style="margin-top:10px" id="teamSec"${teamOpen?' open':''}><summary><span>Equipos que conozco <small>${teams.length}</small></span></summary><div class="field" style="margin:4px 0 8px"><label for="teamQ">Buscar equipo</label><input type="text" id="teamQ" autocomplete="off" value="${esc(teamQ)}" placeholder="Ej.: Colo Colo"></div><div class="tablewrap" style="max-height:520px;overflow:auto"><table class="plain" id="teamTbl"><thead><tr><th>Equipos que conozco</th><th>Partidos</th><th>Ataque</th><th>Goles recibidos</th><th>En casa: ataque / recibe</th><th>Fuera: ataque / recibe</th><th>1T: marca / recibe</th><th>Córners: genera / concede</th><th>Aciertos</th></tr></thead><tbody>${
+    teams.map(T=>`<tr data-q="${esc(plainKey(T.label||T.name))}"><td>${esc(T.label||T.name)}</td><td>${T.n}</td><td>×${f2(T.att)}</td><td>×${f2(T.def)}</td><td>${T.v&&T.v.h.n?`×${f2(T.v.h.att)} / ×${f2(T.v.h.def)} <span class="muted">(${T.v.h.n})</span>`:'<span class="muted">—</span>'}</td><td>${T.v&&T.v.a.n?`×${f2(T.v.a.att)} / ×${f2(T.v.a.def)} <span class="muted">(${T.v.a.n})</span>`:'<span class="muted">—</span>'}</td><td>${pc(T.s1f)} / ${pc(T.s1a)}</td><td>×${f2(T.cf.corners)} / ×${f2(T.ca.corners)}</td><td>${T.rn?T.ok+' de '+T.rn:''}</td></tr>`).join('')}</tbody></table></div><p class="small muted">Ataque y goles recibidos comparan lo que hizo cada equipo con lo que proyectaba el modelo (×1.00 es igual a lo proyectado). En casa y fuera muestran lo mismo según dónde jugó (entre paréntesis, cuántos partidos); se separan del valor general solo cuando hay suficientes partidos. Con pocos partidos el ajuste es pequeño a propósito.</p></details>`;
   const comps=Object.values(state.comp||{}).sort((x,y)=>y.n-x.n);
   if(comps.length) h+=`<details class="sec" style="margin-top:10px"><summary><span>Competiciones que conozco <small>${comps.length}</small></span></summary><div class="tablewrap"><table class="plain"><thead><tr><th>Competiciones que conozco</th><th>Partidos</th><th>Goles frente a lo proyectado</th><th>Aciertos</th></tr></thead><tbody>${
     comps.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.n}</td><td>×${f2(c.f)}</td><td>${c.rn?c.ok+' de '+c.rn:''}</td></tr>`).join('')}</tbody></table></div></details>`;
@@ -2026,9 +2041,9 @@ function buildReport(){
   H.filter(x=>x.bets&&x.bets.length).slice(0,40).forEach(x=>{ const c=comboOf(x.bets,0,x.actual); add(`  ${x.date} ${x.inputs.home.name}-${x.inputs.away.name}: ${c.n} jugadas · ${c.state} · ${x.bets.map(b=>b.c).join(', ')}`); });
   add('Acierto por tipo de jugada:');
   const fam=legStats(H); for(const k in fam){ const f=fam[k]; add(`  ${k}: n=${f.n}, acertadas ${f.w} (${P(f.w,f.n)}), prob media robot ${P(f.pr/f.n,1)}`); }
-  add('\n## 7. Equipos con 2 o más partidos (ataque, goles recibidos, reparto 1T, aciertos)');
+  add('\n## 7. Equipos con 2 o más partidos (ataque, goles recibidos, en casa y fuera: ataque/recibe (partidos), reparto 1T, aciertos)');
   add(`  Total de equipos que conoce: ${Object.keys(state.prof||{}).length} · con 2 o más partidos: ${Object.values(state.prof||{}).filter(T=>T.n>=2).length}`);
-  Object.values(state.prof||{}).filter(T=>T.n>=2).sort((u,v)=>v.n-u.n).forEach(T=>add(`  ${T.label||T.name}: n=${T.n} · x${r2(T.att)} · x${r2(T.def)} · 1T marca ${P(T.s1f,1)} recibe ${P(T.s1a,1)} · córners x${r2(T.cf.corners)}/x${r2(T.ca.corners)} · remates x${r2(T.cf.shots)}/x${r2(T.ca.shots)} · tarjetas x${r2(T.cf.cards)}/x${r2(T.ca.cards)} · ${T.ok}/${T.rn}`));
+  Object.values(state.prof||{}).filter(T=>T.n>=2).sort((u,v)=>v.n-u.n).forEach(T=>add(`  ${T.label||T.name}: n=${T.n} · x${r2(T.att)} · x${r2(T.def)} · casa ${T.v&&T.v.h.n?`x${r2(T.v.h.att)}/x${r2(T.v.h.def)} (${T.v.h.n})`:'-'} · fuera ${T.v&&T.v.a.n?`x${r2(T.v.a.att)}/x${r2(T.v.a.def)} (${T.v.a.n})`:'-'} · 1T marca ${P(T.s1f,1)} recibe ${P(T.s1a,1)} · córners x${r2(T.cf.corners)}/x${r2(T.ca.corners)} · remates x${r2(T.cf.shots)}/x${r2(T.ca.shots)} · tarjetas x${r2(T.cf.cards)}/x${r2(T.ca.cards)} · ${T.ok}/${T.rn}`));
   add('\n## 8b. Aciertos de jugadas por liga (acierto · prometido · estado)');
   Object.values(state.ctrust||{}).filter(c=>c.n).sort((u,v)=>v.n-u.n).forEach(c=>add(`  ${c.name}: ${c.ok}/${c.n} (${P(c.ok,c.n)}) · prometido ${P(c.exp,c.n)} · ${c.tag}`));
   add('\n## 8. Competiciones (factor de goles, aciertos)');
