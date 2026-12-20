@@ -3,7 +3,7 @@
 const {chromium}=require('playwright'); const {execFile}=require('child_process'); const path=require('path');
 // Por defecto, el próximo sábado (el robot solo analiza partidos que faltan por jugarse)
 const nextSat=()=>{ const d=new Date(); d.setDate(d.getDate()+((6-d.getDay()+7)%7||7)); return d.toISOString().slice(0,10); };
-const DAY=process.argv[2]||nextSat(), LG=process.argv[3]||'ita.1';
+const DAY=process.argv[2]||nextSat(), LG=process.argv[3]||'eng.1';
 const viaCurl=r=>execFile('curl',['--silent','--show-error','--compressed','--max-time','30',r.request().url()],{maxBuffer:256e6},
   (e,out)=>e?r.fulfill({status:500,body:''}):r.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':'application/json'},body:out}));
 (async()=>{ const b=await chromium.launch(); const pg=await b.newPage({viewport:{width:400,height:860}}); const errs=[];
@@ -25,6 +25,7 @@ const viaCurl=r=>execFile('curl',['--silent','--show-error','--compressed','--ma
   await step('no duplica el pronóstico ya guardado',async()=>{ await pg.click('#subNav [data-go="robot"]'); if(!(await pg.isDisabled('#btnSave'))) throw new Error('el botón Guardar sigue activo'); });
   await step('Historial',async()=>{ await pg.click('[data-nav="historial"]'); if(!(await pg.$$('#history .hx')).length) throw new Error('vacío'); });
   await step('Robot',async()=>{ await pg.click('[data-nav="robot"]'); await pg.click('#subNav [data-go="rvm"]'); });
+  await step('informe completo sin errores',async()=>{ const t=await pg.evaluate(()=>buildReport()); for(const k of ['INFORME DEL ROBOT','Total de equipos','8b. Aciertos']) if(t.indexOf(k)<0) throw new Error('falta '+k); });
   // Partido terminado reciente (el robot revisa resultados de los últimos 30 días)
   const fin=await pg.evaluate(async()=>{ for(let k=1;k<=6;k++){ for(const lg of ['eng.1','esp.1','ita.1','ger.1','fra.1','bra.1','eng.2']){ try{ const L=await dayMatches(shiftDay(-k),lg); const e=L.find(x=>x.done&&!x.et); if(e) return {id:e.id,lg:e.lg,t:e.t,h:e.home.name,a:e.away.name,sh:e.home.score,sa:e.away.score}; }catch(_){} } } return null; });
   await step('registro automático de resultados (partido ya jugado)',async()=>{ if(!fin) throw new Error('no encontré un partido terminado reciente');

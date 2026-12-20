@@ -78,3 +78,18 @@ node tests/e2e.js             # prueba de punta a punta en el navegador (12 paso
 - **Copia en el celular:** antes se guardaba sin comprimir y no habría cabido con miles de partidos. Ahora se comprime por semanas: 3.500 partidos ocupan 1,9 MB y cada guardado tarda unos 45 ms, porque solo se recomprime la semana que cambió.
 - **Prueba de navegador:** usaba un partido de hace más de 30 días, la ventana en que el robot revisa resultados. Ahora busca sola un partido terminado reciente.
 - **Precisión con los datos del usuario:** 75% de acierto en las jugadas recomendadas (3.976 de 5.312), con la confianza calibrada (promete 76%+ y acierta 79%; promete 68–76% y acierta 74%).
+
+## Auditoría v36 (diciembre 2026, 1.635 partidos de prueba + 1.004 del usuario)
+Se midieron sesgos nuevos: más vs. menos, local vs. visitante, empates, memoria por equipo y estabilidad del aprendizaje.
+- **Sesgo de localía en estadísticas (corregido).** El robot subestimaba lo que hace el local y sobrestimaba lo que hace el visitante:
+  - remates, tiros a puerta y córners: el local hacía 4–8% más de lo proyectado y el visitante 5–9% menos;
+  - tarjetas: al revés, el visitante recibía 6–9% más.
+
+  Resultado: las jugadas del visitante acertaban 72,5% cuando prometían 75,6%, y las del local 78,2% cuando prometían 76,4%. Se agregó un factor de localía por estadística, medido y luego aprendido con los resultados. Ahora el visitante acierta 74,8% contra 75,1% prometido y el local 78,3% contra 76,5%, sin desvíos significativos por estadística.
+- **Memoria por equipo en tarjetas (quitada).** Empeoraba la predicción (logloss 0,6067 frente a 0,6029 sin ella), porque las tarjetas dependen del árbitro y del partido. Se mantiene para remates, tiros a puerta y córners, donde sí ayuda.
+- **Empates:** el robot pronostica 23,5% y hubo 22,3%. Sin sesgo.
+- **Aprendizaje:** hacerlo más prudente (prior ×4 y ×8) no mejora. Los pesos cambian entre informes, pero la precisión se mantiene.
+- **Informe:**
+  - nueva comparación del robot contra la casa con cuotas, y de empates pronosticados contra reales;
+  - los equipos con el mismo nombre se distinguen por su competición, por ejemplo Liverpool (Inglaterra) y Liverpool (Uruguay · Primera).
+- **Resultado en los 735 partidos más recientes:** jugadas recomendadas de 75,5% a **76,1%**. Mejoran las líneas de tiros a puerta (0,6521 → 0,6472), córners (0,6641 → 0,6566) y tarjetas (0,6114 → 0,6029).
