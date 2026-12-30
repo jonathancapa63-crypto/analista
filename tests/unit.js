@@ -80,6 +80,11 @@ t('memoria de local y visita: se separa del valor general solo con varios partid
   const st={history:Array.from({length:12},(_,i)=>mk(1,2,i))}; H.learnAll(st); const T=st.prof.e1;
   assert.ok(T.v.h.n===12&&T.v.a.n===0,'cuenta partidos en casa'); assert.ok(T.v.h.att>=T.att-1e-9,'goleador en casa'); assert.strictEqual(T.v.a.att,T.att,'sin partidos fuera usa el valor general'); });
 
+t('sin cuotas: 1X2 de fábrica y jugadas con confianza rebajada',()=>{ const dsf2=process.argv[2]||path.join(__dirname,'.cache','ds7.json'); if(!fs.existsSync(dsf2)) return;
+  const x=JSON.parse(fs.readFileSync(dsf2,'utf8')).find(z=>z.m.odds); const A=H.robotCompute(x.m), B=H.robotCompute(Object.assign({},x.m,{odds:null,ou:null}));
+  assert.ok(Math.abs(B.r.p1-B.base.p1)<1e-12&&Math.abs(B.r.p2-B.base.p2)<1e-12,'1X2 = fábrica'); assert.ok(B.picks.every(pk=>pk.nm===1),'marcadas'); assert.ok(A.picks.every(pk=>!pk.nm),'con cuotas sin marca');
+  for(const pk of B.picks) assert.ok(Math.abs(pk.p-0.5)<=0.9*0.46,'rebajada '+pk.p); });
+
 // --- Aprendizaje ---
 t('confianza aprendida dentro de sus límites y casi neutra con pocos datos',()=>{ const T=H.trustCal([{ts:Date.now(),actual:{h:0,a:0},picks:[{st:'goals',s:'total',l:2.5,o:1,p:0.8}]}]); assert.ok(T.goals.f<1&&T.goals.f>0.94,'f='+T.goals.f); });
 

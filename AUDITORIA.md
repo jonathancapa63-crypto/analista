@@ -106,3 +106,33 @@ Cada equipo guarda además cómo rinde **en casa** y **fuera**: goles a favor y 
   - jugadas recomendadas 75,9% → 76,0% y 76,1% → 76,2%.
 
 **Dónde verlo:** en Robot → Equipos que conozco, y en la sección 7 del informe ("casa x/x (partidos) · fuera x/x (partidos)").
+
+## v38: pronósticos sin cuotas
+
+**Hallazgo (a partir del informe v37):** algunos partidos tenían probabilidades extremas que la casa no respaldaba. Ejemplos:
+
+| Partido | Robot | Casa (DraftKings, cierre) |
+|---|---|---|
+| Reading–Peterborough | 85% local | 62% |
+| Bristol City–Stoke | 70% visita | 42% |
+
+Causa: esos pronósticos se guardaron cuando ESPN aún no publicaba cuotas (las publica de 2 a 4 días antes, y en ligas menores a veces más tarde), y nunca se rehicieron. Sin cuotas, el robot (que aprendió sus pesos junto a las cuotas) queda demasiado seguro. En la prueba con 735 partidos quitándoles las cuotas:
+- 1X2: log 1,0241 frente a 1,0132 del modelo de fábrica.
+- Cuando decía 80% o más, acertaba 62%.
+
+Este caso explica también por qué, en el informe, el tramo de 60–70% acertaba 60% y por qué el robot quedaba levemente detrás de la casa.
+
+**Cambios:**
+- **Refresco automático:** un pronóstico pendiente guardado sin cuotas se rehace solo con las cuotas en cuanto ESPN las publica, siempre antes del inicio (al abrir la app; queda marcado `oddsLate`).
+- **Sin cuotas:**
+  - el 1X2 usa el modelo de fábrica, el mejor en ese caso (log 1,0132);
+  - las jugadas rebajan su confianza (0,5 + (p − 0,5) × 0,9). La calibración pasó de 82% prometido → 80% real a 75% → 77% y 67% → 66%.
+- **Con cuotas no cambia nada:** log 0,9600, igual a la casa (0,9601), y jugadas recomendadas 76,2%.
+- **Informe:**
+  - la calibración por localía ya no aparece como `null`;
+  - nueva línea "Jugadas recomendadas según cuotas", que separa los partidos con cuotas de los partidos sin cuotas.
+
+**Pruebas:**
+- unitarias 26/26 (nueva: sin cuotas);
+- e2e 15/15 (nueva: un pronóstico sin cuotas se rehace cuando aparecen);
+- aviso diario: ejecución de prueba correcta.

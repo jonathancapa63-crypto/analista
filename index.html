@@ -627,7 +627,7 @@ const LEAGUES=[['chi.1','Chile · Primera División'],['arg.1','Argentina · Lig
  ['eng.league_cup','Inglaterra · Copa de la Liga'],['ita.coppa_italia','Italia · Copa Italia'],['ger.dfb_pokal','Alemania · Copa de Alemania'],
  ['fifa.cwc','Mundial de Clubes'],['conmebol.recopa','Recopa Sudamericana'],['concacaf.champions','Concachampions']];
 const LNAME=Object.fromEntries(LEAGUES);
-const APP_VERSION='v37 · 2026-12-20';
+const APP_VERSION='v38 · 2026-12-30';
 const TRAIN_MAX=500;        // partidos recientes que usa el ajuste de ponderaciones
 const MU = 1.35;            // goles promedio por equipo y partido (referencia)
 const RHO = -0.10;          // corrección Dixon-Coles para marcadores bajos
@@ -1498,6 +1498,7 @@ function robotOpinion(m,b,r){
 
 /* Cálculo completo del robot para un partido (sin dibujar nada): lo usan el análisis y el robot automático */
 function robotCompute(m){
+  const NOMK_SHRINK=0.9;   // rebaja de confianza sin cuotas
   const share=(state.cal&&state.cal.ht)||0.45, base=predict(m,THETA0,share);
   const P=state.prof||{}, pH=P[profKey(m.home)], pA=P[profKey(m.away)];
   // el local usa su memoria jugando en casa y el visitante la de jugando fuera (en cancha neutral, la general)
@@ -1509,7 +1510,11 @@ function robotCompute(m){
   const r=robotView(m,state.theta,sh,adj);
   const mcal=Object.assign({},state.cal,{team:{}});
   for(const st in STATK) mcal.team[st]={h:Math.sqrt((vH?vH.cf[st]:1)*(vA?vA.ca[st]:1)), a:Math.sqrt((vA?vA.cf[st]:1)*(vH?vH.ca[st]:1))};
+  // Sin cuotas la casa no aporta lo que sabe (bajas, alineaciones) y el robot, que aprendió junto a ellas, se pasa de seguro:
+  // en el 1X2 usa el modelo de fábrica (el más preciso sin cuotas) y rebaja la confianza de sus jugadas (validado con 735 partidos)
+  if(!m.odds){ r.p1=base.p1; r.px=base.px; r.p2=base.p2; }
   const picks=robotPicks(m,r,mcal);
+  if(!m.odds){ const sk=v=>Math.round((0.5+(v-0.5)*NOMK_SHRINK)*1e3)/1e3; picks.forEach(pk=>{ if(pk.p0!=null) pk.p0=sk(pk.p0); pk.p=sk(pk.p); pk.nm=1; }); }
   return {base,r,picks,pH,pA,pC,mcal};
 }
 function analyze(m){
@@ -2006,13 +2011,17 @@ function buildReport(){
   add(`Partidos guardados ${H.length} de ${HIST_MAX} · con resultado ${done.length} · pendientes ${H.length-done.length}`);
   add('\n## 1. Ponderaciones (fábrica -> ahora)');
   for(const k in THETA0) add(`${k}: ${THETA0[k]} -> ${r3(state.theta[k])}`);
-  add('Calibración de conteos y 1T: '+JSON.stringify(Object.fromEntries(Object.entries(state.cal||{}).filter(([k])=>k!=='trust').map(([k,v])=>[k,typeof v==='number'?r3(v):Object.fromEntries(Object.entries(v).map(([u,w])=>[u,r3(w)]))]))));
+  add('Calibración de conteos y 1T: '+JSON.stringify(Object.fromEntries(Object.entries(state.cal||{}).filter(([k])=>k!=='trust').map(([k,v])=>[k,typeof v==='number'?r3(v):Object.fromEntries(Object.entries(v).map(([u,w])=>[u,Array.isArray(w)?w.map(r3):r3(w)]))]))));
   add('Confianza aprendida por mercado (factor · aciertos/jugadas): '+Object.entries((state.cal&&state.cal.trust)||{}).map(([k,t])=>`${k} ×${r3(t.f)} ${t.ok}/${t.n}`).join(' · '));
   add('\n## 2. Resultado 1X2');
   add(`n=${rec.n} · acierto robot ${P(rec.rAcc,1)} · acierto base ${P(rec.bAcc,1)} · Brier robot ${r3(rec.rBrier)} · Brier base ${r3(rec.bBrier)} · Log robot ${r3(rec.rLog)} · Log base ${r3(rec.bLog)}`);
   { const mk=done.filter(x=>x.inputs.odds&&x.robot); if(mk.length){ let lr=0,lm=0,ar=0,am=0; for(const x of mk){ const y=res(x.actual), inv=x.inputs.odds.map(o=>1/o), t=inv[0]+inv[1]+inv[2], pm={'1':inv[0]/t,X:inv[1]/t,'2':inv[2]/t}, pr={'1':x.robot.p1,X:x.robot.px,'2':x.robot.p2};
       lr-=Math.log(Math.max(pr[y],1e-6)); lm-=Math.log(Math.max(pm[y],1e-6)); if(pick3(x.robot)===y) ar++; if(['1','X','2'][x.inputs.odds.indexOf(Math.min(...x.inputs.odds))]===y) am++; }
     add(`Con cuotas (n=${mk.length}): log robot ${r3(lr/mk.length)} vs casa ${r3(lm/mk.length)} (menor es mejor) · acierto robot ${P(ar,mk.length)} vs favorito de la casa ${P(am,mk.length)}`); } }
+  { const g={c:{n:0,ok:0,p:0,m:0},s:{n:0,ok:0,p:0,m:0}}; for(const x of done){ const z=x.inputs&&x.inputs.odds?g.c:g.s; z.m++;
+      for(const pk of (x.picks||[])){ if(!(pk.p>=CONF_MID)) continue; const h=pickHit(pk,x.actual); if(h===null) continue; z.n++; z.p+=pk.p; if(h) z.ok++; } }
+    const f=(k,z)=>`${k}: ${z.m} partidos · jugadas ${z.ok}/${z.n} (${P(z.ok,z.n)}) · prometido ${z.n?Math.round(z.p/z.n*100)+'%':'-'}`;
+    add('Jugadas recomendadas según cuotas · '+f('con cuotas',g.c)+' | '+f('sin cuotas',g.s)); }
   { const by={T:[0,0,0]}; for(const x of done.filter(z=>z.robot)) { by.T[0]+=x.robot.px; by.T[1]+=res(x.actual)==='X'?1:0; by.T[2]++; } if(by.T[2]) add(`Empates: pronosticados ${P(by.T[0],by.T[2])} · reales ${P(by.T[1],by.T[2])}`); }
   add(`Más/Menos 2.5 acierto ${P(rec.ou,1)} · Ambos marcan acierto ${P(rec.btts,1)}`);
   const wr=done.filter(x=>x.robot);
@@ -2226,11 +2235,20 @@ async function linkToEspn(now){
       if(ev){ x.inputs.ev={id:ev.id,lg:ev.lg,t:ev.t}; x.inputs.home.eid=ev.home.id; x.inputs.away.eid=ev.away.id; n++; } else x.noEspn=1; } }
   return n; }
 let cloudFailed=false;
+/* Pronósticos guardados sin cuotas (ESPN aún no las publicaba): si el partido todavía no empieza y ya hay cuotas, se rehace el análisis con ellas */
+async function refreshOdds(){ const now=Date.now();
+  const due=state.history.filter(x=>!x.actual&&x.inputs&&x.inputs.ev&&!x.inputs.odds&&Date.parse(x.inputs.ev.t)-now>5*6e4&&Date.parse(x.inputs.ev.t)-now<8*864e5);
+  if(!due.length) return 0;
+  const got=await pool(due,4,x=>eventData(x.inputs.ev.lg,x.inputs.ev.id,x.inputs.ev.t,15*6e4)); let n=0;
+  due.forEach((x,i)=>{ const d=got[i]; if(!d||d.state!=='pre'||!d.odds) return;
+    x.inputs.odds=d.odds; if(d.ou) x.inputs.ou=d.ou;
+    const res=robotCompute(x.inputs); x.base=slim(res.base); x.robot=slim(res.r); x.picks=res.picks; x.score=res.r.top[0].h+'-'+res.r.top[0].a; x.oddsLate=1; n++; });
+  return n; }
 async function autoSettle(){
   if(settling) return;
   if(CS&&!cloudReady&&!cloudFailed){ setTimeout(autoSettle,4000); return; }   // espera a que cargue la memoria de Telegram
   settling=true;
-  try{ const linked=await linkToEspn(Date.now()); if(linked) persist();
+  try{ const linked=await linkToEspn(Date.now()), late=await refreshOdds(); if(linked||late) persist(); if(late) renderRobot();
     const now=Date.now(), due=state.history.filter(x=>!x.actual&&x.inputs&&x.inputs.ev&&now-Date.parse(x.inputs.ev.t)>105*6e4&&now-Date.parse(x.inputs.ev.t)<30*864e5);
     if(!due.length){ updateDue(); if(document.body.dataset.tab==='historial'&&!openId) renderHistory(); return; }
     const got=await pool(due,4,x=>eventData(x.inputs.ev.lg,x.inputs.ev.id,x.inputs.ev.t)); let n=0;

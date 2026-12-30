@@ -26,6 +26,12 @@ const viaCurl=r=>execFile('curl',['--silent','--show-error','--compressed','--ma
   await step('Historial',async()=>{ await pg.click('[data-nav="historial"]'); if(!(await pg.$$('#history .hx')).length) throw new Error('vacío'); });
   await step('Robot',async()=>{ await pg.click('[data-nav="robot"]'); await pg.click('#subNav [data-go="rvm"]'); });
   await step('informe completo sin errores',async()=>{ const t=await pg.evaluate(()=>buildReport()); for(const k of ['INFORME DEL ROBOT','Total de equipos','8b. Aciertos']) if(t.indexOf(k)<0) throw new Error('falta '+k); });
+  await step('pronóstico guardado sin cuotas se rehace cuando ESPN las publica',async()=>{
+    const r=await pg.evaluate(async()=>{ const ev=autoDay.find(x=>x.state==='pre'&&x.odds); if(!ev) return {skip:1};
+      const m=await buildInputs(ev); delete m.odds; delete m.ou; const res=robotCompute(m); state.history=state.history.filter(z=>!(z.inputs.ev&&z.inputs.ev.id===ev.id)); saveAutoPrediction(m,res);
+      const x=state.history[0], before=x.robot.p1, nm=x.picks.every(pk=>pk.nm); const n=await refreshOdds();
+      return {n,odds:!!x.inputs.odds,late:x.oddsLate,changed:x.robot.p1!==before,nm,nm2:x.picks.some(pk=>pk.nm)}; });
+    if(r.skip) return; if(!(r.n>=1&&r.odds&&r.late&&r.nm&&!r.nm2)) throw new Error(JSON.stringify(r)); });
   // Partido terminado reciente (el robot revisa resultados de los últimos 30 días)
   const fin=await pg.evaluate(async()=>{ for(let k=1;k<=6;k++){ for(const lg of ['eng.1','esp.1','ita.1','ger.1','fra.1','bra.1','eng.2']){ try{ const L=await dayMatches(shiftDay(-k),lg); const e=L.find(x=>x.done&&!x.et); if(e) return {id:e.id,lg:e.lg,t:e.t,h:e.home.name,a:e.away.name,sh:e.home.score,sa:e.away.score}; }catch(_){} } } return null; });
   await step('registro automático de resultados (partido ya jugado)',async()=>{ if(!fin) throw new Error('no encontré un partido terminado reciente');

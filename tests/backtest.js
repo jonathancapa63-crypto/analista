@@ -13,6 +13,7 @@ const t0=Date.now();
 DS.forEach((x,i)=>{
   if(LEARN&&i&&i%RELEARN===0){ st.history=DS.slice(0,i).map((y,k)=>({id:'h'+k,ts:Date.parse(y.t),date:y.t.slice(0,10),inputs:y.m,actual:y.act,picks:y.picks,robot:y.robot,base:y.base})).reverse(); H.learnAll(st); }
   if(i<START){ const R0=H.robotCompute(x.m); x.picks=R0.picks; x.robot={p1:R0.r.p1,px:R0.r.px,p2:R0.r.p2}; x.base={p1:R0.base.p1,px:R0.base.px,p2:R0.base.p2,o25:R0.base.o25,btts:R0.base.btts}; return; }
+  if(process.env.NOODDS){ x.m=Object.assign({},x.m,{odds:null,ou:null}); }
   const R=H.robotCompute(x.m), a=x.act, r=R.r, y=res(a), P=[r.p1,r.px,r.p2], B=[R.base.p1,R.base.px,R.base.p2];
   x.picks=R.picks; x.robot={p1:r.p1,px:r.px,p2:r.p2,o25:r.o25,btts:r.btts}; x.base={p1:B[0],px:B[1],p2:B[2],o25:R.base.o25,btts:R.base.btts};
   if(x.m.odds){ const inv=x.m.odds.map(o=>1/o), t=inv[0]+inv[1]+inv[2]; S.mk+=ll(inv[y]/t); S.mkn++; }
